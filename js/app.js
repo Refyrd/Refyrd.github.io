@@ -1,7 +1,7 @@
 // Application state, live API sync, 5-step wizard navigation, persistence, and .mrpack export.
 
 import { icon } from "./icons.js";
-import { MC_VERSIONS, MOD_STUBS, DEFAULT_MOD_IDS, SYSTEM_RAM_OPTIONS, JAVA_VERSIONS } from "./data.js";
+import { MC_VERSIONS, MOD_STUBS, RESOURCE_PACKS, SHADERS, DEFAULT_MOD_IDS, SYSTEM_RAM_OPTIONS, JAVA_VERSIONS } from "./data.js";
 import {
   isLoaderSupported,
   isModCompatible,
@@ -16,6 +16,7 @@ import {
   syncVersionsAndLoaders,
   fetchCuratedModMetadata,
   searchModrinthMods,
+  searchModrinthPacks,
   buildMrpackIndex
 } from "./api.js";
 import { createZipBlob } from "./zip.js";
@@ -26,11 +27,13 @@ import {
   renderNameView,
   renderPlatformView,
   renderModsView,
+  renderResourcePacksView,
+  renderShadersView,
   renderMemoryView,
   renderJavaResultView
 } from "./ui.js";
 
-const STORAGE_KEY = "mc_pack_builder_v5";
+const STORAGE_KEY = "mc_pack_builder_v6";
 const THEME_KEY = "mc_pack_builder_theme";
 const VALID_VIEWS = new Set(STEPS.map((s) => s.id));
 const VALID_CATEGORIES = new Set(["optimization", "qol", "visual"]);
@@ -38,10 +41,16 @@ const VALID_CATEGORIES = new Set(["optimization", "qol", "visual"]);
 const runtime = {
   versions: [...MC_VERSIONS],
   mods: [...MOD_STUBS],
+  resourcePacks: [...RESOURCE_PACKS],
+  shaders: [...SHADERS],
   syncState: "loading",
   syncError: "",
   searchBusy: false,
   searchError: "",
+  rpSearchBusy: false,
+  rpSearchError: "",
+  shaderSearchBusy: false,
+  shaderSearchError: "",
   exportBusy: false,
   exportStatus: "",
   exportReport: null
@@ -59,6 +68,10 @@ function createDefaultState() {
     showAllVersions: false,
     loaderId: "fabric",
     selectedModIds: [...DEFAULT_MOD_IDS],
+    selectedResourcePackIds: [],
+    selectedShaderIds: [],
+    rpSearch: "",
+    shaderSearch: "",
     modCategories: [],
     modSearch: "",
     onlyCompatible: true,
@@ -75,13 +88,15 @@ function createDefaultState() {
 
 function loadState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("mc_pack_builder_v4");
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("mc_pack_builder_v5");
     if (!raw) return createDefaultState();
     const parsed = JSON.parse(raw);
     const merged = { ...createDefaultState(), ...parsed };
     if (!VALID_VIEWS.has(merged.activeView)) merged.activeView = "name";
     if (!Array.isArray(merged.visitedSteps)) merged.visitedSteps = [merged.activeView];
     merged.selectedModIds = Array.isArray(merged.selectedModIds) ? merged.selectedModIds : [];
+    merged.selectedResourcePackIds = Array.isArray(merged.selectedResourcePackIds) ? merged.selectedResourcePackIds : [];
+    merged.selectedShaderIds = Array.isArray(merged.selectedShaderIds) ? merged.selectedShaderIds : [];
     merged.modCategories = Array.isArray(merged.modCategories)
       ? merged.modCategories.filter((c) => VALID_CATEGORIES.has(c))
       : [];
@@ -241,6 +256,20 @@ function buildMarkdownSummary(calc, jvmProfiles) {
     "",
     `## Выбранные моды (${calc.compatibleMods.length})`,
     ...(calc.compatibleMods.length ? calc.compatibleMods.map((m) => `- ${m.name}`) : ["- Нет выбранных модов"]),
+    ...(state.selectedResourcePackIds.length
+      ? [
+          "",
+          `## Текстурпаки (${state.selectedResourcePackIds.length})`,
+          ...runtime.resourcePacks.filter((r) => state.selectedResourcePackIds.includes(r.id)).map((r) => `- ${r.name}`)
+        ]
+      : []),
+    ...(state.selectedShaderIds.length
+      ? [
+          "",
+          `## Шейдеры (${state.selectedShaderIds.length})`,
+          ...runtime.shaders.filter((s) => state.selectedShaderIds.includes(s.id)).map((s) => `- ${s.name}`)
+        ]
+      : []),
     "",
     `## Аргументы Java (${profile.name})`,
     "```text",
@@ -301,7 +330,13 @@ function exportDraftJson(calc, jvmProfiles) {
       name: m.name,
       category: m.category,
       ramImpactMb: m.ramImpactMb
-    }))
+    })),
+    resourcePacks: runtime.resourcePacks
+      .filter((r) => state.selectedResourcePackIds.includes(r.id))
+      .map((r) => ({ id: r.id, slug: r.slug || null, projectId: r.projectId || null, name: r.name })),
+    shaders: runtime.shaders
+      .filter((s) => state.selectedShaderIds.includes(s.id))
+      .map((s) => ({ id: s.id, slug: s.slug || null, projectId: s.projectId || null, name: s.name }))
   };
 
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
@@ -318,6 +353,9 @@ async function handleDownloadMrpack() {
   render();
 
   try {
+    const selectedResourcePacks = runtime.resourcePacks.filter((r) => state.selectedResourcePackIds.includes(r.id));
+    const selectedShaders = runtime.shaders.filter((s) => state.selectedShaderIds.includes(s.id));
+
     const result = await buildMrpackIndex({
       packName: state.packName || "Minecraft Modpack",
       packDescription: state.packDescription || "",
@@ -325,6 +363,8 @@ async function handleDownloadMrpack() {
       loaderId: calc.loader.id,
       versionInfo: calc.version,
       selectedMods: calc.compatibleMods,
+      selectedResourcePacks,
+      selectedShaders,
       onProgress: (msg) => {
         runtime.exportStatus = msg;
         render();
@@ -342,7 +382,7 @@ async function handleDownloadMrpack() {
     downloadBlob(zipBlob, filename);
 
     const parts = [
-      `Скачан ${filename}: ${result.filesCount} мод(ов)`,
+      `Скачан ${filename}: файлов ${result.filesCount}`,
       `ядро ${calc.loader.name} ${result.loaderVersion}`
     ];
     if (result.addedDependencies.length) {
@@ -377,16 +417,19 @@ async function runLiveSync() {
   render();
 
   try {
-    const [versionsResult, modsResult] = await Promise.all([
+    const [versionsResult, modsResult, rpsResult, shadersResult] = await Promise.all([
       syncVersionsAndLoaders(),
-      fetchCuratedModMetadata(MOD_STUBS)
+      fetchCuratedModMetadata(MOD_STUBS),
+      fetchCuratedModMetadata(RESOURCE_PACKS),
+      fetchCuratedModMetadata(SHADERS)
     ]);
 
     runtime.versions = versionsResult.versions;
 
-    // Preserve any user-searched Modrinth mods already added during this session
-    const extraMods = runtime.mods.filter((m) => m.fromSearch);
-    runtime.mods = [...modsResult, ...extraMods];
+    // Preserve any user-searched Modrinth items already added during this session
+    runtime.mods = [...modsResult, ...runtime.mods.filter((m) => m.fromSearch)];
+    runtime.resourcePacks = [...rpsResult, ...runtime.resourcePacks.filter((r) => r.fromSearch)];
+    runtime.shaders = [...shadersResult, ...runtime.shaders.filter((s) => s.fromSearch)];
 
     if (!runtime.versions.some((v) => v.id === state.versionId)) {
       state.versionId = runtime.versions[0].id;
@@ -435,6 +478,46 @@ async function handleModrinthSearch() {
   }
 }
 
+async function handlePackSearch(kind) {
+  const isRp = kind === "resourcepack";
+  const query = (isRp ? state.rpSearch : state.shaderSearch).trim();
+  if (query.length < 2) return;
+  if (isRp ? runtime.rpSearchBusy : runtime.shaderSearchBusy) return;
+
+  if (isRp) {
+    runtime.rpSearchBusy = true;
+    runtime.rpSearchError = "";
+  } else {
+    runtime.shaderSearchBusy = true;
+    runtime.shaderSearchError = "";
+  }
+  render();
+
+  try {
+    const hits = await searchModrinthPacks(query, state.versionId, kind);
+    const list = isRp ? runtime.resourcePacks : runtime.shaders;
+    const existingSlugs = new Set(list.map((x) => x.slug).filter(Boolean));
+    const existingIds = new Set(list.map((x) => x.id));
+    let added = 0;
+    for (const hit of hits) {
+      if (existingIds.has(hit.id) || (hit.slug && existingSlugs.has(hit.slug))) continue;
+      list.push(hit);
+      existingIds.add(hit.id);
+      if (hit.slug) existingSlugs.add(hit.slug);
+      added += 1;
+    }
+    showSnackbar(added > 0 ? `Добавлено из Modrinth: ${added}` : "Новых результатов не найдено");
+  } catch (err) {
+    const msg = `Не удалось выполнить поиск Modrinth: ${err?.message || "ошибка сети"}`;
+    if (isRp) runtime.rpSearchError = msg;
+    else runtime.shaderSearchError = msg;
+  } finally {
+    if (isRp) runtime.rpSearchBusy = false;
+    else runtime.shaderSearchBusy = false;
+    render();
+  }
+}
+
 function hydrateStaticIcons() {
   document.getElementById("rail-brand-icon").innerHTML = icon("cube", "md-icon--lg");
   document.getElementById("topbar-logo").innerHTML = icon("cube");
@@ -475,6 +558,8 @@ function render(preserveFocus = null) {
     name: document.getElementById("view-name"),
     platform: document.getElementById("view-platform"),
     mods: document.getElementById("view-mods"),
+    resourcepacks: document.getElementById("view-resourcepacks"),
+    shaders: document.getElementById("view-shaders"),
     memory: document.getElementById("view-memory"),
     java: document.getElementById("view-java")
   };
@@ -489,6 +574,10 @@ function render(preserveFocus = null) {
     views.platform.innerHTML = renderPlatformView(state, calc, runtime);
   } else if (state.activeView === "mods") {
     views.mods.innerHTML = renderModsView(state, calc, runtime);
+  } else if (state.activeView === "resourcepacks") {
+    views.resourcepacks.innerHTML = renderResourcePacksView(state, runtime);
+  } else if (state.activeView === "shaders") {
+    views.shaders.innerHTML = renderShadersView(state, runtime);
   } else if (state.activeView === "memory") {
     views.memory.innerHTML = renderMemoryView(state, calc);
   } else if (state.activeView === "java") {
@@ -729,6 +818,29 @@ function bindEvents() {
       return;
     }
 
+    const rpCard = event.target.closest("[data-toggle-rp]");
+    if (rpCard) {
+      const rpId = rpCard.getAttribute("data-toggle-rp");
+      runtime.exportReport = null;
+      state.selectedResourcePackIds = state.selectedResourcePackIds.includes(rpId)
+        ? state.selectedResourcePackIds.filter((id) => id !== rpId)
+        : [...state.selectedResourcePackIds, rpId];
+      render();
+      return;
+    }
+
+    const shCard = event.target.closest("[data-toggle-shader]");
+    if (shCard) {
+      const shId = shCard.getAttribute("data-toggle-shader");
+      runtime.exportReport = null;
+      state.selectedShaderIds = state.selectedShaderIds.includes(shId)
+        ? state.selectedShaderIds.filter((id) => id !== shId)
+        : [...state.selectedShaderIds, shId];
+      state.shadersEnabled = state.selectedShaderIds.length > 0;
+      render();
+      return;
+    }
+
     const ramChip = event.target.closest("[data-total-ram]");
     if (ramChip) {
       state.totalRamGb = Number(ramChip.getAttribute("data-total-ram"));
@@ -778,6 +890,61 @@ function bindEvents() {
 
     if (event.target.closest("#btn-modrinth-search")) {
       handleModrinthSearch();
+      return;
+    }
+
+    if (event.target.closest("#btn-rp-modrinth-search")) {
+      handlePackSearch("resourcepack");
+      return;
+    }
+
+    if (event.target.closest("#btn-shader-modrinth-search")) {
+      handlePackSearch("shader");
+      return;
+    }
+
+    if (event.target.closest("#btn-clear-rp-search")) {
+      state.rpSearch = "";
+      runtime.rpSearchError = "";
+      render({ id: "input-rp-search", start: 0, end: 0 });
+      return;
+    }
+
+    if (event.target.closest("#btn-clear-shader-search")) {
+      state.shaderSearch = "";
+      runtime.shaderSearchError = "";
+      render({ id: "input-shader-search", start: 0, end: 0 });
+      return;
+    }
+
+    if (event.target.closest("#btn-clear-rps")) {
+      state.selectedResourcePackIds = [];
+      runtime.exportReport = null;
+      render();
+      showSnackbar("Список текстурпаков очищен");
+      return;
+    }
+
+    if (event.target.closest("#btn-clear-shaders")) {
+      state.selectedShaderIds = [];
+      state.shadersEnabled = false;
+      runtime.exportReport = null;
+      render();
+      showSnackbar("Список шейдеров очищен");
+      return;
+    }
+
+    if (event.target.closest("#btn-add-emf-etf")) {
+      state.selectedModIds = [...new Set([...state.selectedModIds, "stub-emf", "stub-etf"])];
+      render();
+      showSnackbar("Добавлены EMF и ETF для Fresh Animations");
+      return;
+    }
+
+    if (event.target.closest("#btn-add-iris")) {
+      state.selectedModIds = [...new Set([...state.selectedModIds, "stub-iris"])];
+      render();
+      showSnackbar("Добавлен мод Iris Shaders");
       return;
     }
 
@@ -887,6 +1054,22 @@ function bindEvents() {
       const end = target.selectionEnd;
       state.modSearch = target.value;
       render({ id: "input-mod-search", start, end });
+      return;
+    }
+
+    if (target.id === "input-rp-search") {
+      const start = target.selectionStart;
+      const end = target.selectionEnd;
+      state.rpSearch = target.value;
+      render({ id: "input-rp-search", start, end });
+      return;
+    }
+
+    if (target.id === "input-shader-search") {
+      const start = target.selectionStart;
+      const end = target.selectionEnd;
+      state.shaderSearch = target.value;
+      render({ id: "input-shader-search", start, end });
       return;
     }
 

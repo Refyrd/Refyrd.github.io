@@ -759,6 +759,172 @@ export const MOD_STUBS = [
   }
 ];
 
+export const RESOURCE_PACKS = [
+  {
+    id: "rp-fresh-animations",
+    slug: "fresh-animations",
+    name: "Fresh Animations",
+    icon: "person",
+    summary: "Живые анимации мобов, моргание и плавная походка (нужны EMF и ETF).",
+    tag: "Анимации"
+  },
+  {
+    id: "rp-low-on-fire",
+    slug: "low-on-fire",
+    name: "Low On Fire",
+    icon: "sun",
+    summary: "Опускает пламя ниже на экране, чтобы оно не мешало обзору.",
+    tag: "Комфорт"
+  },
+  {
+    id: "rp-dramatic-skys",
+    slug: "dramatic-skys",
+    name: "Dramatic Skys",
+    icon: "horizon",
+    summary: "Реалистичные облака, закаты и ночное небо без шейдеров.",
+    tag: "Небо"
+  },
+  {
+    id: "rp-even-better-enchants",
+    slug: "even-better-enchants",
+    name: "Even Better Enchants",
+    icon: "book",
+    summary: "Уникальные иконки и обложки для книг зачарований.",
+    tag: "Предметы"
+  },
+  {
+    id: "rp-better-lanterns",
+    slug: "better-lanterns",
+    name: "Better Lanterns",
+    icon: "bulb",
+    summary: "Детализированные 3D-модели фонарей и факелов.",
+    tag: "Детали"
+  },
+  {
+    id: "rp-cubic-sun-moon",
+    slug: "cubic-sun-moon",
+    name: "Cubic Sun & Moon",
+    icon: "moon",
+    summary: "Аккуратные обновлённые солнце и луна в ванильном стиле.",
+    tag: "Небо"
+  },
+  {
+    id: "rp-mandalas-gui",
+    slug: "mandalas-gui-dark-mode",
+    name: "Mandala's GUI Dark Mode",
+    icon: "display",
+    summary: "Тёмное оформление инвентаря, меню и рамок в стиле RPG.",
+    tag: "Интерфейс"
+  },
+  {
+    id: "rp-default-dark-mode",
+    slug: "default-dark-mode",
+    name: "Default Dark Mode",
+    icon: "moon",
+    summary: "Спокойная тёмная тема для стандартного интерфейса Minecraft.",
+    tag: "Интерфейс"
+  },
+  {
+    id: "rp-fast-better-grass",
+    slug: "fast-better-grass",
+    name: "Fast Better Grass",
+    icon: "layers",
+    summary: "Делает траву, снег и мицелий цельными по бокам без потери FPS.",
+    tag: "Блоки"
+  },
+  {
+    id: "rp-icons",
+    slug: "icons",
+    name: "Icons",
+    icon: "image",
+    summary: "Минималистичные иконки рядом с кнопками и настройками меню.",
+    tag: "Интерфейс"
+  }
+];
+
+export const SHADERS = [
+  {
+    id: "sh-complementary-reimagined",
+    slug: "complementary-reimagined",
+    name: "Complementary Reimagined",
+    icon: "sun",
+    summary: "Эталонный баланс ванильного стиля, освещения и производительности.",
+    tag: "Универсальный"
+  },
+  {
+    id: "sh-complementary-unbound",
+    slug: "complementary-unbound",
+    name: "Complementary Unbound",
+    icon: "sun",
+    summary: "Более реалистичные облака, отражения и вода на базе Complementary.",
+    tag: "Реализм"
+  },
+  {
+    id: "sh-bsl",
+    slug: "bsl-shaders",
+    name: "BSL Shaders",
+    icon: "bulb",
+    summary: "Мягкое тёплое освещение, объёмный туман и плавная вода.",
+    tag: "Мягкий свет"
+  },
+  {
+    id: "sh-makeup",
+    slug: "makeup-ultra-fast-shaders",
+    name: "MakeUp Ultra Fast",
+    icon: "speed",
+    summary: "Один из самых быстрых шейдеров для слабых и средних ПК.",
+    tag: "Лёгкий"
+  },
+  {
+    id: "sh-mellow",
+    slug: "mellow",
+    name: "Mellow",
+    icon: "heart",
+    summary: "Лёгкий атмосферный шейдер с приятной палитрой и высоким FPS.",
+    tag: "Лёгкий"
+  },
+  {
+    id: "sh-photon",
+    slug: "photon-shader",
+    name: "Photon Shaders",
+    icon: "horizon",
+    summary: "Натуральное небо, облака и реалистичный дневной и ночной свет.",
+    tag: "Реализм"
+  },
+  {
+    id: "sh-solas",
+    slug: "solas-shader",
+    name: "Solas Shader",
+    icon: "bulb",
+    summary: "Выразительное цветное освещение и эффектные сумерки.",
+    tag: "Атмосфера"
+  },
+  {
+    id: "sh-bliss",
+    slug: "bliss-shader",
+    name: "Bliss Shaders",
+    icon: "horizon",
+    summary: "Плавное освещение с поддержкой далёких чанков и смен погоды.",
+    tag: "Дальние чанки"
+  },
+  {
+    id: "sh-miniature",
+    slug: "miniature-shader",
+    name: "Miniature Shader",
+    icon: "cube",
+    summary: "Крошечный шейдер в духе ванили с тенями и минимальной нагрузкой.",
+    tag: "Ультра-лёгкий"
+  },
+  {
+    id: "sh-rethinking-voxels",
+    slug: "rethinking-voxels",
+    name: "Rethinking Voxels",
+    icon: "cube",
+    summary: "Трассировка цветного света и чёткие тени для мощных видеокарт.",
+    tag: "Тяжёлый"
+  }
+];
+
 export const DEFAULT_MOD_IDS = [
   "stub-fabric-api",
   "stub-sodium",

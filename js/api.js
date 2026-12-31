@@ -155,6 +155,7 @@ export async function syncVersionsAndLoaders() {
 
 export async function fetchCuratedModMetadata(curatedStubs) {
   const slugs = curatedStubs.map((m) => m.slug).filter(Boolean);
+  if (!slugs.length) return curatedStubs;
   const idsParam = encodeURIComponent(JSON.stringify(slugs));
   const projects = await fetchJson(`${MODRINTH_API}/projects?ids=${idsParam}`);
 
@@ -185,6 +186,33 @@ export async function fetchCuratedModMetadata(curatedStubs) {
       apiLoaded: true
     };
   });
+}
+
+export async function searchModrinthPacks(query, versionId, projectType) {
+  const trimmed = query.trim();
+  if (!trimmed) return [];
+  const facets = JSON.stringify([
+    [`project_type:${projectType}`],
+    ...(projectType === "resourcepack" ? [[`versions:${versionId}`]] : [])
+  ]);
+  const url = `${MODRINTH_API}/search?query=${encodeURIComponent(trimmed)}&facets=${encodeURIComponent(facets)}&limit=12&index=relevance`;
+  const data = await fetchJson(url);
+  const hits = Array.isArray(data?.hits) ? data.hits : [];
+  const prefix = projectType === "resourcepack" ? "rp" : "sh";
+
+  return hits.map((h) => ({
+    id: `${prefix}-${h.project_id}`,
+    projectId: h.project_id,
+    slug: h.slug,
+    name: h.title,
+    summary: h.description || (projectType === "resourcepack" ? "Текстурпак из Modrinth." : "Шейдер из Modrinth."),
+    icon: projectType === "resourcepack" ? "image" : "sun",
+    iconUrl: h.icon_url || "",
+    tag: projectType === "resourcepack" ? "Текстурпак" : "Шейдер",
+    downloads: h.downloads || 0,
+    apiLoaded: true,
+    fromSearch: true
+  }));
 }
 
 function guessCategoryFromModrinth(categories = []) {
@@ -278,6 +306,8 @@ export async function buildMrpackIndex({
   loaderId,
   versionInfo,
   selectedMods,
+  selectedResourcePacks = [],
+  selectedShaders = [],
   onProgress
 }) {
   const loaderVersion = await resolveLoaderVersion(versionId, loaderId, versionInfo);
@@ -288,9 +318,11 @@ export async function buildMrpackIndex({
   const loadersParam = encodeURIComponent(JSON.stringify([loaderId]));
   const gamesParam = encodeURIComponent(JSON.stringify([versionId]));
 
-  const queue = selectedMods
-    .map((m) => ({ projectId: m.projectId || m.slug, name: m.name, side: m.side, isDep: false }))
-    .filter((x) => Boolean(x.projectId));
+  const queue = [
+    ...selectedMods.map((m) => ({ projectId: m.projectId || m.slug, name: m.name, side: m.side, dir: "mods", useLoader: true, isDep: false })),
+    ...selectedResourcePacks.map((r) => ({ projectId: r.projectId || r.slug, name: r.name, side: "Клиент", dir: "resourcepacks", useLoader: false, isDep: false })),
+    ...selectedShaders.map((s) => ({ projectId: s.projectId || s.slug, name: s.name, side: "Клиент", dir: "shaderpacks", useLoader: false, isDep: false }))
+  ].filter((x) => Boolean(x.projectId));
 
   const seen = new Set();
   const files = [];
@@ -309,8 +341,16 @@ export async function buildMrpackIndex({
     const results = await Promise.all(
       batch.map(async (item) => {
         try {
-          const url = `${MODRINTH_API}/project/${encodeURIComponent(item.projectId)}/version?loaders=${loadersParam}&game_versions=${gamesParam}`;
-          const versions = await fetchJson(url, { useCache: true });
+          const query = item.useLoader
+            ? `loaders=${loadersParam}&game_versions=${gamesParam}`
+            : item.dir === "resourcepacks"
+              ? `game_versions=${gamesParam}`
+              : "";
+          const url = `${MODRINTH_API}/project/${encodeURIComponent(item.projectId)}/version${query ? `?${query}` : ""}`;
+          let versions = await fetchJson(url, { useCache: true });
+          if ((!versions || versions.length === 0) && item.dir !== "mods") {
+            versions = await fetchJson(`${MODRINTH_API}/project/${encodeURIComponent(item.projectId)}/version`, { useCache: true });
+          }
           return { item, version: pickBestVersion(versions) };
         } catch {
           return { item, version: null };
@@ -334,7 +374,7 @@ export async function buildMrpackIndex({
       }
 
       files.push({
-        path: `mods/${primaryFile.filename}`,
+        path: `${item.dir}/${primaryFile.filename}`,
         hashes: {
           sha1: primaryFile.hashes.sha1,
           sha512: primaryFile.hashes.sha512
@@ -351,10 +391,10 @@ export async function buildMrpackIndex({
         addedDependencies.push(version.name || primaryFile.filename);
       }
 
-      if (Array.isArray(version.dependencies)) {
+      if (item.dir === "mods" && Array.isArray(version.dependencies)) {
         for (const dep of version.dependencies) {
           if (dep.dependency_type === "required" && dep.project_id && !seen.has(dep.project_id)) {
-            queue.push({ projectId: dep.project_id, name: dep.project_id, side: "Клиент/Сервер", isDep: true });
+            queue.push({ projectId: dep.project_id, name: dep.project_id, side: "Клиент/Сервер", dir: "mods", useLoader: true, isDep: true });
           }
         }
       }

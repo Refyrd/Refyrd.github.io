@@ -297,7 +297,7 @@ select:disabled {
 
 .stepper-row {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 6px;
 }
 
@@ -481,7 +481,7 @@ select:disabled {
 }
 
 /* Responsive additions for stepper & loader grid */
-@media (max-width: 720px) {
+@media (max-width: 960px) {
   .stepper-row {
     gap: 4px;
   }
@@ -494,7 +494,9 @@ select:disabled {
   .stepper-step__label {
     display: none;
   }
+}
 
+@media (max-width: 720px) {
   .loader-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1139,7 +1141,25 @@ select:disabled {
   .nav-rail__list {
     flex-direction: row;
     justify-content: space-around;
+    gap: 0;
+  }
+
+  .nav-item {
+    font-size: 0.625rem;
     gap: 2px;
+    min-width: 0;
+  }
+
+  .nav-item__pill {
+    width: 40px;
+    height: 30px;
+  }
+
+  .nav-item span:last-child {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .main-content {

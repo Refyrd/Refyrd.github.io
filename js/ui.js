@@ -8,8 +8,10 @@ export const STEPS = [
   { id: "name", short: "Название", title: "Как назовём сборку?" },
   { id: "platform", short: "Версия", title: "Версия и ядро" },
   { id: "mods", short: "Моды", title: "Выбор модов" },
+  { id: "resourcepacks", short: "Паки", title: "Текстурпаки" },
+  { id: "shaders", short: "Шейдеры", title: "Шейдеры" },
   { id: "memory", short: "Память", title: "Память ПК" },
-  { id: "java", short: "Java и итог", title: "Готово!" }
+  { id: "java", short: "Итог", title: "Готово!" }
 ];
 
 const QUICK_NAME_IDEAS = ["Моя сборка", "Vanilla Clean", "FPS Boost", "Сборка с друзьями"];
@@ -144,7 +146,7 @@ export function renderNameView(state) {
     <div class="section-header">
       <div>
         <h1 class="md-headline-medium" id="heading-name" style="margin: 0;">1. Как назовём сборку?</h1>
-        <p class="md-body-large">Пройдём 5 простых шагов. В конце вы получите расчёт памяти и подходящие аргументы Java.</p>
+        <p class="md-body-large">Пройдём 7 простых шагов. В конце вы скачаете .mrpack и получите подходящие аргументы Java.</p>
       </div>
     </div>
 
@@ -631,8 +633,198 @@ export function renderModsView(state, calc, runtime) {
       ${modsArea}
     </div>
 
-    ${stepFooter({ prev: "platform", next: "memory", stepNumber: 3, nextLabel: "Дальше: память ПК" })}
+    ${stepFooter({ prev: "platform", next: "resourcepacks", stepNumber: 3, nextLabel: "Дальше: текстурпаки" })}
   `;
+}
+
+function renderPackCatalogView({
+  headingId,
+  title,
+  subtitle,
+  items,
+  selectedIds,
+  query,
+  searchId,
+  clearSearchId,
+  searchBtnId,
+  clearAllBtnId,
+  toggleAttr,
+  searchBusy,
+  searchError,
+  noticeHtml,
+  prev,
+  next,
+  stepNumber,
+  nextLabel
+}) {
+  const q = query.trim().toLowerCase();
+  const filtered = q
+    ? items.filter((item) => `${item.name} ${item.summary} ${item.tag || ""}`.toLowerCase().includes(q))
+    : items;
+
+  const cards = filtered.length
+    ? `<div class="mod-grid">${filtered
+        .map((item) => {
+          const selected = selectedIds.includes(item.id);
+          return `
+            <button
+              type="button"
+              class="mod-card md-state ${selected ? "mod-card--selected" : ""}"
+              ${toggleAttr}="${escapeHtml(item.id)}"
+              aria-pressed="${selected}"
+            >
+              <div>
+                <div class="mod-card__top">
+                  <div class="mod-card__head">
+                    <span class="mod-card__icon">${renderModIcon(item)}</span>
+                    <div style="min-width: 0;">
+                      <h3 class="mod-card__title">${escapeHtml(item.name)}</h3>
+                      <span class="md-body-small" style="color: var(--md-sys-color-on-surface-variant);">${escapeHtml(item.tag || "")}</span>
+                    </div>
+                  </div>
+                  <span class="mod-card__check" aria-hidden="true">${icon("check", "md-icon--sm")}</span>
+                </div>
+                <p class="mod-card__desc">${escapeHtml(item.summary)}</p>
+              </div>
+              <div class="mod-card__meta">
+                <span class="md-badge md-badge--${selected ? "primary" : "neutral"}">${selected ? "В сборке" : "Не выбран"}</span>
+              </div>
+            </button>
+          `;
+        })
+        .join("")}</div>`
+    : `<div class="md-empty">${icon("search", "md-icon--lg")}<div class="md-title-medium">Ничего не нашлось</div><p class="md-body-small" style="margin: 0;">Попробуйте поиск по Modrinth ниже.</p></div>`;
+
+  return `
+    <div class="section-header">
+      <div>
+        <h1 class="md-headline-medium" id="${headingId}" style="margin: 0;">${escapeHtml(title)}</h1>
+        <p class="md-body-large">${escapeHtml(subtitle)}</p>
+      </div>
+      <span class="md-badge md-badge--secondary">Выбрано: ${selectedIds.length}</span>
+    </div>
+
+    ${noticeHtml || ""}
+
+    <div class="md-card stack-md">
+      <div class="mods-toolbar">
+        <div class="md-search">
+          <span class="md-search__icon">${icon("search")}</span>
+          <input
+            type="search"
+            id="${searchId}"
+            class="md-search__input"
+            placeholder="Поиск по названию или стилю..."
+            value="${escapeHtml(query)}"
+          />
+          ${
+            query
+              ? `<button type="button" class="md-icon-btn md-search__clear md-state" id="${clearSearchId}" aria-label="Очистить поиск">${icon("close", "md-icon--sm")}</button>`
+              : ""
+          }
+        </div>
+        ${
+          selectedIds.length
+            ? `<button type="button" class="md-btn md-btn--text md-btn--sm md-state" id="${clearAllBtnId}">Очистить</button>`
+            : ""
+        }
+      </div>
+
+      ${
+        query.trim().length >= 2
+          ? `<div class="row-between" style="padding: 10px 14px; border-radius: var(--md-sys-shape-corner-medium); background: var(--md-sys-color-surface-container);">
+              <span class="md-body-small" style="color: var(--md-sys-color-on-surface-variant);">
+                ${searchBusy ? "Ищем на Modrinth..." : `Найти «${escapeHtml(query.trim())}» в каталоге Modrinth`}
+              </span>
+              <button type="button" class="md-btn md-btn--tonal md-btn--sm md-state" id="${searchBtnId}" ${searchBusy ? "disabled" : ""}>
+                ${icon("search", "md-icon--sm")}
+                <span>Найти на Modrinth</span>
+              </button>
+            </div>`
+          : ""
+      }
+
+      ${searchError ? `<div class="md-banner md-banner--warning">${icon("warning")}<span>${escapeHtml(searchError)}</span></div>` : ""}
+
+      ${cards}
+    </div>
+
+    ${stepFooter({ prev, next, stepNumber, nextLabel })}
+  `;
+}
+
+// Step 4: Resource packs (separate from mods)
+export function renderResourcePacksView(state, runtime) {
+  const needsEmf = state.selectedResourcePackIds.includes("rp-fresh-animations") &&
+    (!state.selectedModIds.includes("stub-emf") || !state.selectedModIds.includes("stub-etf"));
+
+  const noticeHtml = needsEmf
+    ? `<div class="md-banner md-banner--info">
+        ${icon("info")}
+        <div class="row-between" style="flex: 1;">
+          <span>Для работы <strong>Fresh Animations</strong> нужны моды EMF и ETF.</span>
+          <button type="button" class="md-btn md-btn--text md-btn--sm md-state" id="btn-add-emf-etf">Добавить EMF + ETF</button>
+        </div>
+      </div>`
+    : "";
+
+  return renderPackCatalogView({
+    headingId: "heading-resourcepacks",
+    title: "4. Текстурпаки",
+    subtitle: "Отдельный список ресурспаков: попадут в папку resourcepacks/ при скачивании .mrpack.",
+    items: runtime.resourcePacks,
+    selectedIds: state.selectedResourcePackIds,
+    query: state.rpSearch,
+    searchId: "input-rp-search",
+    clearSearchId: "btn-clear-rp-search",
+    searchBtnId: "btn-rp-modrinth-search",
+    clearAllBtnId: "btn-clear-rps",
+    toggleAttr: "data-toggle-rp",
+    searchBusy: runtime.rpSearchBusy,
+    searchError: runtime.rpSearchError,
+    noticeHtml,
+    prev: "mods",
+    next: "shaders",
+    stepNumber: 4,
+    nextLabel: "Дальше: шейдеры"
+  });
+}
+
+// Step 5: Shaders (separate from mods)
+export function renderShadersView(state, runtime) {
+  const hasIris = state.selectedModIds.includes("stub-iris");
+  const canSuggestIris = state.selectedShaderIds.length > 0 && !hasIris && state.loaderId !== "forge";
+
+  const noticeHtml = canSuggestIris
+    ? `<div class="md-banner md-banner--warning">
+        ${icon("warning")}
+        <div class="row-between" style="flex: 1;">
+          <span>Вы выбрали шейдеры, но мод <strong>Iris Shaders</strong> ещё не добавлен.</span>
+          <button type="button" class="md-btn md-btn--text md-btn--sm md-state" id="btn-add-iris">Добавить Iris</button>
+        </div>
+      </div>`
+    : "";
+
+  return renderPackCatalogView({
+    headingId: "heading-shaders",
+    title: "5. Шейдеры",
+    subtitle: "Отдельный список шейдеров: попадут в папку shaderpacks/ при скачивании .mrpack.",
+    items: runtime.shaders,
+    selectedIds: state.selectedShaderIds,
+    query: state.shaderSearch,
+    searchId: "input-shader-search",
+    clearSearchId: "btn-clear-shader-search",
+    searchBtnId: "btn-shader-modrinth-search",
+    clearAllBtnId: "btn-clear-shaders",
+    toggleAttr: "data-toggle-shader",
+    searchBusy: runtime.shaderSearchBusy,
+    searchError: runtime.shaderSearchError,
+    noticeHtml,
+    prev: "resourcepacks",
+    next: "memory",
+    stepNumber: 5,
+    nextLabel: "Дальше: память ПК"
+  });
 }
 
 // Step 4: System RAM and allocation recommendation
@@ -674,7 +866,7 @@ export function renderMemoryView(state, calc) {
   return `
     <div class="section-header">
       <div>
-        <h1 class="md-headline-medium" id="heading-memory" style="margin: 0;">4. Сколько оперативной памяти у вашего ПК?</h1>
+        <h1 class="md-headline-medium" id="heading-memory" style="margin: 0;">6. Сколько оперативной памяти у вашего ПК?</h1>
         <p class="md-body-large">Оставим запас для Windows и фоновых программ, а для игры подберём реальный рабочий объём.</p>
       </div>
     </div>
@@ -834,7 +1026,7 @@ export function renderMemoryView(state, calc) {
       </details>
     </div>
 
-    ${stepFooter({ prev: "mods", next: "java", stepNumber: 4, nextLabel: "Дальше: аргументы Java" })}
+    ${stepFooter({ prev: "shaders", next: "java", stepNumber: 6, nextLabel: "Дальше: аргументы Java" })}
   `;
 }
 
@@ -950,10 +1142,34 @@ export function renderJavaResultView(state, calc, jvmProfiles, runtime) {
         .join("")
     : `<p class="md-body-small" style="margin: 0; color: var(--md-sys-color-on-surface-variant);">Моды не выбраны. Параметры рассчитаны для чистой версии игры.</p>`;
 
+  const selectedRps = (runtime.resourcePacks || []).filter((r) => state.selectedResourcePackIds.includes(r.id));
+  const selectedShaders = (runtime.shaders || []).filter((s) => state.selectedShaderIds.includes(s.id));
+
+  const extraPacksHtml = [
+    selectedRps.length
+      ? `<div>
+          <div class="mod-group-label">Текстурпаки (${selectedRps.length})</div>
+          <div class="md-chip-group" style="margin-top: 6px;">
+            ${selectedRps.map((r) => `<span class="mod-chip-item">${renderModIcon(r, true)}<span>${escapeHtml(r.name)}</span></span>`).join("")}
+          </div>
+        </div>`
+      : "",
+    selectedShaders.length
+      ? `<div>
+          <div class="mod-group-label">Шейдеры (${selectedShaders.length})</div>
+          <div class="md-chip-group" style="margin-top: 6px;">
+            ${selectedShaders.map((s) => `<span class="mod-chip-item">${renderModIcon(s, true)}<span>${escapeHtml(s.name)}</span></span>`).join("")}
+          </div>
+        </div>`
+      : ""
+  ]
+    .filter(Boolean)
+    .join("");
+
   return `
     <div class="section-header">
       <div>
-        <h1 class="md-headline-medium" id="heading-java" style="margin: 0;">5. Готово! Ваши аргументы Java и итог</h1>
+        <h1 class="md-headline-medium" id="heading-java" style="margin: 0;">7. Готово! Ваши аргументы Java и итог</h1>
         <p class="md-body-large">Подобрали лучшие профили под Minecraft ${escapeHtml(calc.version.label)} и ${formatGb(calc.activeRamGb)}.</p>
       </div>
     </div>
@@ -1067,13 +1283,14 @@ export function renderJavaResultView(state, calc, jvmProfiles, runtime) {
 
       <div class="stack-sm">
         <div class="row-between">
-          <span class="md-title-small">Состав сборки (${calc.compatibleMods.length})</span>
+          <span class="md-title-small">Состав сборки (моды: ${calc.compatibleMods.length}, паки: ${selectedRps.length}, шейдеры: ${selectedShaders.length})</span>
           <button type="button" class="md-btn md-btn--text md-btn--sm md-state" data-nav="mods">Изменить моды</button>
         </div>
         ${modsHtml}
+        ${extraPacksHtml}
       </div>
     </div>
 
-    ${stepFooter({ prev: "memory", next: null, stepNumber: 5 })}
+    ${stepFooter({ prev: "memory", next: null, stepNumber: 7 })}
   `;
 }

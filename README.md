@@ -10,12 +10,14 @@ Russian documentation is available in [README-RU.md](README-RU.md).
   - Minecraft release list from Modrinth `tag/game_version`.
   - Exact loader availability and versions from Fabric Meta, Quilt Meta, and Prism Launcher Meta (`Fabric`, `NeoForge`, `Forge`, `Quilt`).
   - Real mod metadata, icons, and exact version compatibility from Modrinth API (`50` curated verified Modrinth mods plus live Modrinth search).
-- Centered 5-step guided wizard with no right sidebar or ads:
+- Centered 7-step guided wizard with no right sidebar or ads:
   1. Modpack name, optional author/description, quick name options, and topic toggle buttons (`Оптимизация`, `Удобство`, `Визуал`).
   2. Live-synced Minecraft version picker (with search and all-releases toggle) and loader cards showing exact compatible loader versions.
   3. Curated server-safe mod catalog grouped into bordered category blocks (`Оптимизация`, `Удобство`, `Визуал`), real Modrinth icons with SVG fallback, live Modrinth search, and mandatory locked `Fabric API` pinned first on Fabric.
-  4. System RAM slider with Windows 11 lookup tip, shader/HD/LAN toggles, realistic RAM recommendations (including extra memory for chunk-cache mods such as `Bobby`), and optional manual `-Xmx` override.
-  5. Result summary, `.mrpack` download (pure-JS ZIP archive with `modrinth.index.json`, SHA-1/SHA-512 hashes, exact loader version, and automatic required dependencies), Java version selector (`8`, `17`, `21`, `25`), and JVM profiles ordered by universality (omitting obsolete `-XX:+ZGenerational` on Java 24/25).
+  4. Separate `Текстурпаки` tab (`10` curated packs plus live Modrinth search), bundled into `resourcepacks/` inside `.mrpack`.
+  5. Separate `Шейдеры` tab (`10` curated shaders plus live Modrinth search), bundled into `shaderpacks/` inside `.mrpack` with automatic Iris reminder.
+  6. System RAM slider with Windows 11 lookup tip, shader/HD/LAN toggles, realistic RAM recommendations, and optional manual `-Xmx` override.
+  7. Result summary, `.mrpack` download (pure-JS ZIP archive with `modrinth.index.json`, SHA-1/SHA-512 hashes, exact loader version, and automatic required dependencies), Java version selector (`8`, `17`, `21`, `25`), and JVM profiles ordered by universality (omitting obsolete `-XX:+ZGenerational` on Java 24/25).
 - Top-left brand link (`Refyrd.github.io`) pointing to the GitHub repository.
 - Typography set entirely in `Google Sans` (Cyrillic and Latin).
 - Persistent draft storage in `localStorage`.
