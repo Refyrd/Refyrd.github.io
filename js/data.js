@@ -1,16 +1,19 @@
-// Local stub catalog: lightweight, server-safe client and optimization mods.
-// No cheat-adjacent utilities (no mouse tweaks, inventory sorters, minimaps, or info overlays) and no heavy content packs.
+// Curated lightweight, server-safe catalog with verified Modrinth slugs.
+// Local entries act as instant initial/offline fallback until API sync finishes.
 
 export const MC_VERSIONS = [
-  { id: "1.21.4", label: "1.21.4", java: 21, group: "Актуальная", loaders: ["fabric", "neoforge", "forge", "quilt"], baseRamMb: 3584 },
-  { id: "1.21.1", label: "1.21.1", java: 21, group: "Популярная LTS", loaders: ["fabric", "neoforge", "forge", "quilt"], baseRamMb: 3584 },
-  { id: "1.20.4", label: "1.20.4", java: 17, group: "Современная", loaders: ["fabric", "neoforge", "forge", "quilt"], baseRamMb: 3328 },
-  { id: "1.20.1", label: "1.20.1", java: 17, group: "Популярная LTS", loaders: ["fabric", "neoforge", "forge", "quilt"], baseRamMb: 3328 },
-  { id: "1.19.2", label: "1.19.2", java: 17, group: "Стабильная", loaders: ["fabric", "forge", "quilt"], baseRamMb: 3072 },
-  { id: "1.18.2", label: "1.18.2", java: 17, group: "Стабильная", loaders: ["fabric", "forge", "quilt"], baseRamMb: 3072 },
-  { id: "1.16.5", label: "1.16.5", java: 8, group: "Классическая", loaders: ["fabric", "forge"], baseRamMb: 2560 },
-  { id: "1.12.2", label: "1.12.2", java: 8, group: "Классическая", loaders: ["forge"], baseRamMb: 2560 },
-  { id: "1.7.10", label: "1.7.10", java: 8, group: "Ретро", loaders: ["forge"], baseRamMb: 2048 }
+  { id: "26.4.1", label: "26.4.1", java: 25, group: "Новейшая", loaders: ["fabric", "neoforge", "forge", "quilt"], baseRamMb: 3840, major: true },
+  { id: "26.1.2", label: "26.1.2", java: 25, group: "Актуальная", loaders: ["fabric", "neoforge", "forge", "quilt"], baseRamMb: 3840, major: true },
+  { id: "1.21.11", label: "1.21.11", java: 21, group: "Популярная LTS", loaders: ["fabric", "neoforge", "forge", "quilt"], baseRamMb: 3584, major: true },
+  { id: "1.21.4", label: "1.21.4", java: 21, group: "Современная", loaders: ["fabric", "neoforge", "forge", "quilt"], baseRamMb: 3584, major: true },
+  { id: "1.21.1", label: "1.21.1", java: 21, group: "Популярная LTS", loaders: ["fabric", "neoforge", "forge", "quilt"], baseRamMb: 3584, major: true },
+  { id: "1.20.4", label: "1.20.4", java: 17, group: "Современная", loaders: ["fabric", "neoforge", "forge", "quilt"], baseRamMb: 3328, major: true },
+  { id: "1.20.1", label: "1.20.1", java: 17, group: "Популярная LTS", loaders: ["fabric", "neoforge", "forge", "quilt"], baseRamMb: 3328, major: true },
+  { id: "1.19.2", label: "1.19.2", java: 17, group: "Стабильная", loaders: ["fabric", "forge", "quilt"], baseRamMb: 3072, major: true },
+  { id: "1.18.2", label: "1.18.2", java: 17, group: "Стабильная", loaders: ["fabric", "forge", "quilt"], baseRamMb: 3072, major: true },
+  { id: "1.16.5", label: "1.16.5", java: 8, group: "Классическая", loaders: ["fabric", "forge"], baseRamMb: 2560, major: true },
+  { id: "1.12.2", label: "1.12.2", java: 8, group: "Классическая", loaders: ["forge"], baseRamMb: 2560, major: true },
+  { id: "1.7.10", label: "1.7.10", java: 8, group: "Ретро", loaders: ["forge"], baseRamMb: 2048, major: true }
 ];
 
 export const LOADERS = [
@@ -61,11 +64,12 @@ export const MOD_CATEGORIES = [
   }
 ];
 
-// Placeholder entries standing in for future Modrinth / CurseForge API results.
+// Verified Modrinth slugs for curated optimization, convenience, and visual mods.
 export const MOD_STUBS = [
   // Required base for Fabric (pinned first and locked when Fabric is selected)
   {
     id: "stub-fabric-api",
+    slug: "fabric-api",
     name: "Fabric API",
     icon: "extension",
     category: "qol",
@@ -73,7 +77,7 @@ export const MOD_STUBS = [
     ramImpactMb: 80,
     loaders: ["fabric"],
     minVersion: "1.16.5",
-    maxVersion: "1.21.4",
+    maxVersion: "26.9.9",
     side: "Клиент/Сервер",
     requiredForLoaders: ["fabric"]
   },
@@ -81,6 +85,7 @@ export const MOD_STUBS = [
   // Optimization
   {
     id: "stub-sodium",
+    slug: "sodium",
     name: "Sodium",
     icon: "speed",
     category: "optimization",
@@ -88,11 +93,12 @@ export const MOD_STUBS = [
     ramImpactMb: 150,
     loaders: ["fabric", "neoforge", "quilt"],
     minVersion: "1.16.5",
-    maxVersion: "1.21.4",
+    maxVersion: "26.9.9",
     side: "Клиент"
   },
   {
     id: "stub-lithium",
+    slug: "lithium",
     name: "Lithium",
     icon: "boltTimer",
     category: "optimization",
@@ -100,11 +106,12 @@ export const MOD_STUBS = [
     ramImpactMb: 90,
     loaders: ["fabric", "neoforge", "quilt"],
     minVersion: "1.16.5",
-    maxVersion: "1.21.4",
+    maxVersion: "26.9.9",
     side: "Клиент/Сервер"
   },
   {
     id: "stub-ferritecore",
+    slug: "ferrite-core",
     name: "FerriteCore",
     icon: "memory",
     category: "optimization",
@@ -112,11 +119,12 @@ export const MOD_STUBS = [
     ramImpactMb: -200,
     loaders: ["fabric", "neoforge", "forge", "quilt"],
     minVersion: "1.16.5",
-    maxVersion: "1.21.4",
+    maxVersion: "26.9.9",
     side: "Клиент/Сервер"
   },
   {
     id: "stub-entityculling",
+    slug: "entityculling",
     name: "Entity Culling",
     icon: "eyeOff",
     category: "optimization",
@@ -124,11 +132,12 @@ export const MOD_STUBS = [
     ramImpactMb: 60,
     loaders: ["fabric", "neoforge", "forge", "quilt"],
     minVersion: "1.16.5",
-    maxVersion: "1.21.4",
+    maxVersion: "26.9.9",
     side: "Клиент"
   },
   {
     id: "stub-immediatelyfast",
+    slug: "immediatelyfast",
     name: "ImmediatelyFast",
     icon: "display",
     category: "optimization",
@@ -136,11 +145,12 @@ export const MOD_STUBS = [
     ramImpactMb: 50,
     loaders: ["fabric", "neoforge", "forge", "quilt"],
     minVersion: "1.19.2",
-    maxVersion: "1.21.4",
+    maxVersion: "26.9.9",
     side: "Клиент"
   },
   {
     id: "stub-modernfix",
+    slug: "modernfix",
     name: "ModernFix",
     icon: "memory",
     category: "optimization",
@@ -148,11 +158,12 @@ export const MOD_STUBS = [
     ramImpactMb: -150,
     loaders: ["fabric", "neoforge", "forge", "quilt"],
     minVersion: "1.16.5",
-    maxVersion: "1.21.4",
+    maxVersion: "26.9.9",
     side: "Клиент/Сервер"
   },
   {
     id: "stub-foamfix",
+    slug: null,
     name: "Legacy FoamFix",
     icon: "memory",
     category: "optimization",
@@ -167,6 +178,7 @@ export const MOD_STUBS = [
   // Convenience (server-safe, no automation or radar)
   {
     id: "stub-modmenu",
+    slug: "modmenu",
     name: "Mod Menu",
     icon: "tune",
     category: "qol",
@@ -174,11 +186,12 @@ export const MOD_STUBS = [
     ramImpactMb: 40,
     loaders: ["fabric", "quilt"],
     minVersion: "1.16.5",
-    maxVersion: "1.21.4",
+    maxVersion: "26.9.9",
     side: "Клиент"
   },
   {
     id: "stub-controlling",
+    slug: "controlling",
     name: "Controlling",
     icon: "keyboard",
     category: "qol",
@@ -186,35 +199,38 @@ export const MOD_STUBS = [
     ramImpactMb: 30,
     loaders: ["fabric", "neoforge", "forge", "quilt"],
     minVersion: "1.12.2",
-    maxVersion: "1.21.4",
+    maxVersion: "26.9.9",
     side: "Клиент"
   },
   {
     id: "stub-borderless",
-    name: "Borderless Window",
+    slug: "borderless-mining",
+    name: "Borderless Mining",
     icon: "display",
     category: "qol",
     summary: "Полноэкранный режим без рамки для быстрого переключения по Alt+Tab.",
     ramImpactMb: 25,
-    loaders: ["fabric", "neoforge", "forge", "quilt"],
+    loaders: ["fabric", "forge", "quilt"],
     minVersion: "1.16.5",
-    maxVersion: "1.21.4",
+    maxVersion: "26.9.9",
     side: "Клиент"
   },
   {
     id: "stub-chatheads",
+    slug: "chat-heads",
     name: "Chat Heads",
     icon: "chat",
     category: "qol",
     summary: "Показывает мини-аватарку игрока рядом с сообщением в чате.",
     ramImpactMb: 30,
-    loaders: ["fabric", "neoforge", "forge", "quilt"],
+    loaders: ["fabric", "neoforge", "forge"],
     minVersion: "1.16.5",
-    maxVersion: "1.21.4",
+    maxVersion: "26.9.9",
     side: "Клиент"
   },
   {
     id: "stub-languagereload",
+    slug: "language-reload",
     name: "Language Reload",
     icon: "globe",
     category: "qol",
@@ -222,37 +238,40 @@ export const MOD_STUBS = [
     ramImpactMb: 25,
     loaders: ["fabric", "quilt"],
     minVersion: "1.18.2",
-    maxVersion: "1.21.4",
+    maxVersion: "26.9.9",
     side: "Клиент"
   },
   {
     id: "stub-jei",
-    name: "JEI / REI",
+    slug: "jei",
+    name: "JEI",
     icon: "book",
     category: "qol",
     summary: "Удобный справочник рецептов крафта без вмешательства в геймплей.",
     ramImpactMb: 180,
-    loaders: ["fabric", "neoforge", "forge", "quilt"],
+    loaders: ["fabric", "neoforge", "forge"],
     minVersion: "1.7.10",
-    maxVersion: "1.21.4",
+    maxVersion: "26.9.9",
     side: "Клиент"
   },
 
   // Visual (client polish + realistic RAM weights)
   {
     id: "stub-bobby",
+    slug: "bobby",
     name: "Bobby",
     icon: "horizon",
     category: "visual",
     summary: "Сохраняет увиденные чанки локально для высокой дальности прорисовки на серверах. Требует заметно больше памяти.",
     ramImpactMb: 2048,
-    loaders: ["fabric", "quilt"],
+    loaders: ["fabric"],
     minVersion: "1.18.2",
-    maxVersion: "1.21.4",
+    maxVersion: "26.9.9",
     side: "Клиент"
   },
   {
     id: "stub-iris",
+    slug: "iris",
     name: "Iris Shaders",
     icon: "sun",
     category: "visual",
@@ -260,23 +279,25 @@ export const MOD_STUBS = [
     ramImpactMb: 512,
     loaders: ["fabric", "neoforge", "quilt"],
     minVersion: "1.16.5",
-    maxVersion: "1.21.4",
+    maxVersion: "26.9.9",
     side: "Клиент"
   },
   {
     id: "stub-continuity",
+    slug: "continuity",
     name: "Continuity",
     icon: "layers",
     category: "visual",
     summary: "Соединяет стыки стекла, книжных полок и других соседних текстур.",
     ramImpactMb: 60,
-    loaders: ["fabric", "quilt"],
+    loaders: ["fabric", "forge", "neoforge", "quilt"],
     minVersion: "1.18.2",
-    maxVersion: "1.21.4",
+    maxVersion: "26.9.9",
     side: "Клиент"
   },
   {
     id: "stub-3dskinlayers",
+    slug: "3dskinlayers",
     name: "3D Skin Layers",
     icon: "person",
     category: "visual",
@@ -284,43 +305,46 @@ export const MOD_STUBS = [
     ramImpactMb: 40,
     loaders: ["fabric", "neoforge", "forge", "quilt"],
     minVersion: "1.16.5",
-    maxVersion: "1.21.4",
+    maxVersion: "26.9.9",
     side: "Клиент"
   },
   {
     id: "stub-zoomify",
+    slug: "zoomify",
     name: "Zoomify",
     icon: "zoom",
     category: "visual",
     summary: "Плавное приближение камеры по клавише с гибкими настройками.",
     ramImpactMb: 30,
-    loaders: ["fabric", "quilt"],
+    loaders: ["fabric", "neoforge", "quilt"],
     minVersion: "1.18.2",
-    maxVersion: "1.21.4",
+    maxVersion: "26.9.9",
     side: "Клиент"
   },
   {
     id: "stub-dynamiclights",
-    name: "Dynamic Lights",
+    slug: "lambdynamiclights",
+    name: "LambDynamicLights",
     icon: "bulb",
     category: "visual",
     summary: "Свет от факела или фонаря в руке без установки блока на землю.",
     ramImpactMb: 90,
-    loaders: ["fabric", "neoforge", "forge", "quilt"],
-    minVersion: "1.12.2",
-    maxVersion: "1.21.4",
+    loaders: ["fabric", "neoforge", "quilt"],
+    minVersion: "1.16.5",
+    maxVersion: "26.9.9",
     side: "Клиент"
   },
   {
     id: "stub-soundphysics",
-    name: "Sound Physics",
+    slug: "sound-physics-remastered",
+    name: "Sound Physics Remastered",
     icon: "sound",
     category: "visual",
     summary: "Добавляет мягкое эхо и приглушение звуков в пещерах и за стенами.",
     ramImpactMb: 60,
     loaders: ["fabric", "neoforge", "forge", "quilt"],
     minVersion: "1.16.5",
-    maxVersion: "1.21.4",
+    maxVersion: "26.9.9",
     side: "Клиент"
   }
 ];

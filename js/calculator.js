@@ -14,21 +14,24 @@ export function compareVersions(a, b) {
   return 0;
 }
 
-export function getVersionInfo(versionId) {
-  return MC_VERSIONS.find((v) => v.id === versionId) || MC_VERSIONS[0];
+export function getVersionInfo(versionId, versionsList = MC_VERSIONS) {
+  return versionsList.find((v) => v.id === versionId) || versionsList[0] || MC_VERSIONS[0];
 }
 
 export function getLoaderInfo(loaderId) {
   return LOADERS.find((l) => l.id === loaderId) || LOADERS[0];
 }
 
-export function isLoaderSupported(versionId, loaderId) {
-  const ver = getVersionInfo(versionId);
+export function isLoaderSupported(versionId, loaderId, versionsList = MC_VERSIONS) {
+  const ver = getVersionInfo(versionId, versionsList);
   return ver.loaders.includes(loaderId);
 }
 
 export function isModCompatible(mod, versionId, loaderId) {
   if (!mod.loaders.includes(loaderId)) return false;
+  if (Array.isArray(mod.gameVersions) && mod.gameVersions.length > 0) {
+    return mod.gameVersions.includes(versionId);
+  }
   if (compareVersions(versionId, mod.minVersion) < 0) return false;
   if (compareVersions(versionId, mod.maxVersion) > 0) return false;
   return true;
@@ -38,9 +41,9 @@ export function isModRequired(mod, versionId, loaderId) {
   return Boolean(mod.requiredForLoaders?.includes(loaderId) && isModCompatible(mod, versionId, loaderId));
 }
 
-export function enforceRequiredMods(selectedIds, versionId, loaderId) {
+export function enforceRequiredMods(selectedIds, versionId, loaderId, modsList = MOD_STUBS) {
   const result = new Set(selectedIds);
-  for (const mod of MOD_STUBS) {
+  for (const mod of modsList) {
     if (isModRequired(mod, versionId, loaderId)) {
       result.add(mod.id);
     }
@@ -48,12 +51,12 @@ export function enforceRequiredMods(selectedIds, versionId, loaderId) {
   return [...result];
 }
 
-export function getSelectedModsDetails(selectedIds, versionId, loaderId) {
+export function getSelectedModsDetails(selectedIds, versionId, loaderId, modsList = MOD_STUBS) {
   const compatible = [];
   const incompatible = [];
 
   for (const id of selectedIds) {
-    const mod = MOD_STUBS.find((m) => m.id === id);
+    const mod = modsList.find((m) => m.id === id);
     if (!mod) continue;
     if (isModCompatible(mod, versionId, loaderId)) {
       compatible.push(mod);
@@ -96,11 +99,13 @@ export function calculateRamRecommendation({
   shadersEnabled,
   hdTexturesEnabled,
   localServerEnabled,
-  manualRamGb
+  manualRamGb,
+  versionsList = MC_VERSIONS,
+  modsList = MOD_STUBS
 }) {
-  const version = getVersionInfo(versionId);
+  const version = getVersionInfo(versionId, versionsList);
   const loader = getLoaderInfo(loaderId);
-  const { compatible, incompatible } = getSelectedModsDetails(selectedModIds, versionId, loaderId);
+  const { compatible, incompatible } = getSelectedModsDetails(selectedModIds, versionId, loaderId, modsList);
 
   const modsWeightMb = compatible.reduce((sum, mod) => sum + mod.ramImpactMb, 0);
   // Keep optimization savings realistic so a 16-32 GB PC never gets told to allocate 2-3 GB.
