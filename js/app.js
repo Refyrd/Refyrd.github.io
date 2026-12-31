@@ -1,0 +1,623 @@
+/* Application state, event handling, localStorage persistence, and export actions. */
+
+import { icon } from "./icons.js";
+import { PRESETS, SYSTEM_RAM_OPTIONS, MOD_STUBS } from "./data.js";
+import {
+  isLoaderSupported,
+  isModCompatible,
+  getVersionInfo,
+  calculateRamRecommendation,
+  buildJvmProfiles,
+  formatGb
+} from "./calculator.js";
+import {
+  renderGeneralView,
+  renderModsView,
+  renderRuntimeView,
+  renderSummaryContent
+} from "./ui.js";
+
+const STORAGE_KEY = "mc_pack_builder_v1";
+const THEME_KEY = "mc_pack_builder_theme";
+
+function createDefaultState() {
+  return {
+    activeView: "general",
+    packName: "Vanilla Plus",
+    packAuthor: "",
+    packDescription: "Лёгкая сборка с оптимизацией, удобством и аккуратным интерфейсом.",
+    versionId: "1.21.1",
+    loaderId: "fabric",
+    activePresetId: "vanilla-plus",
+    selectedModIds: [...PRESETS[1].mods],
+    modCategory: "all",
+    modSearch: "",
+    onlyCompatible: true,
+    onlySelected: false,
+    totalRamGb: 16,
+    shadersEnabled: true,
+    hdTexturesEnabled: false,
+    localServerEnabled: false,
+    manualRamGb: null,
+    selectedJvmProfileId: "aikar-g1gc"
+  };
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return createDefaultState();
+    const parsed = JSON.parse(raw);
+    const merged = { ...createDefaultState(), ...parsed };
+    if (!Array.isArray(merged.selectedModIds)) merged.selectedModIds = [];
+    if (!SYSTEM_RAM_OPTIONS.includes(merged.totalRamGb)) merged.totalRamGb = 16;
+    if (!isLoaderSupported(merged.versionId, merged.loaderId)) {
+      merged.loaderId = getVersionInfo(merged.versionId).loaders[0];
+    }
+    return merged;
+  } catch {
+    return createDefaultState();
+  }
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage quota errors in restricted modes
+  }
+}
+
+function loadInitialTheme() {
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved === "dark" || saved === "light") return saved;
+  } catch {
+    // Ignore
+  }
+  return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function applyTheme(theme) {
+  document.documentElement.setAttribute("data-theme", theme);
+  const iconHtml = icon(theme === "dark" ? "sun" : "moon");
+  const label = theme === "dark" ? "Включить светлую тему" : "Включить тёмную тему";
+  for (const id of ["topbar-theme-btn", "rail-theme-btn"]) {
+    const btn = document.getElementById(id);
+    if (btn) {
+      btn.innerHTML = iconHtml;
+      btn.setAttribute("aria-label", label);
+      btn.setAttribute("title", label);
+    }
+  }
+  try {
+    localStorage.setItem(THEME_KEY, theme);
+  } catch {
+    // Ignore
+  }
+}
+
+let state = loadState();
+let currentTheme = loadInitialTheme();
+let snackbarTimer = null;
+
+function showSnackbar(message) {
+  const el = document.getElementById("snackbar");
+  if (!el) return;
+  el.textContent = message;
+  el.classList.add("md-snackbar--visible");
+  if (snackbarTimer) clearTimeout(snackbarTimer);
+  snackbarTimer = setTimeout(() => {
+    el.classList.remove("md-snackbar--visible");
+  }, 2800);
+}
+
+async function copyText(text, successMessage) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.left = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+    }
+    showSnackbar(successMessage);
+  } catch {
+    showSnackbar("Не удалось скопировать в буфер обмена");
+  }
+}
+
+function getComputed() {
+  const calc = calculateRamRecommendation({
+    versionId: state.versionId,
+    loaderId: state.loaderId,
+    selectedModIds: state.selectedModIds,
+    totalRamGb: state.totalRamGb,
+    shadersEnabled: state.shadersEnabled,
+    hdTexturesEnabled: state.hdTexturesEnabled,
+    localServerEnabled: state.localServerEnabled,
+    manualRamGb: state.manualRamGb
+  });
+  const jvmProfiles = buildJvmProfiles(calc);
+  if (!jvmProfiles.some((p) => p.id === state.selectedJvmProfileId)) {
+    state.selectedJvmProfileId = jvmProfiles[0].id;
+  }
+  return { calc, jvmProfiles };
+}
+
+function buildMarkdownSummary(calc, jvmProfiles) {
+  const profile = jvmProfiles.find((p) => p.id === state.selectedJvmProfileId) || jvmProfiles[0];
+  const lines = [
+    `# ${state.packName || "Minecraft Modpack"}`,
+    state.packAuthor ? `Автор: ${state.packAuthor}` : null,
+    state.packDescription ? `\n${state.packDescription}` : null,
+    "",
+    "## Конфигурация",
+    `- Версия Minecraft: ${calc.version.label}`,
+    `- Ядро: ${calc.loader.name}`,
+    `- Версия Java: Java ${calc.version.java}`,
+    `- ОЗУ ПК: ${state.totalRamGb} ГБ`,
+    `- Рекомендуемое выделение (-Xmx): ${formatGb(calc.activeRamGb)}`,
+    `- Шейдеры: ${state.shadersEnabled ? "Да" : "Нет"}`,
+    `- HD ресурспаки: ${state.hdTexturesEnabled ? "Да" : "Нет"}`,
+    `- Локальный сервер / LAN: ${state.localServerEnabled ? "Да" : "Нет"}`,
+    "",
+    `## Выбранные моды-заглушки (${calc.compatibleMods.length})`,
+    ...(calc.compatibleMods.length ? calc.compatibleMods.map((m) => `- ${m.name}`) : ["- Нет выбранных модов"]),
+    "",
+    `## Аргументы Java (${profile.name})`,
+    "```text",
+    profile.args,
+    "```"
+  ];
+  return lines.filter((line) => line !== null).join("\n");
+}
+
+function exportDraftJson(calc, jvmProfiles) {
+  const profile = jvmProfiles.find((p) => p.id === state.selectedJvmProfileId) || jvmProfiles[0];
+  const payload = {
+    format: "mc-pack-builder-draft",
+    schemaVersion: 1,
+    isStubCatalog: true,
+    generatedAt: new Date().toISOString(),
+    pack: {
+      name: state.packName || "Untitled Modpack",
+      author: state.packAuthor || undefined,
+      description: state.packDescription || undefined,
+      minecraftVersion: calc.version.label,
+      loader: calc.loader.id,
+      recommendedJava: calc.version.java
+    },
+    hardware: {
+      totalRamGb: state.totalRamGb,
+      shadersEnabled: state.shadersEnabled,
+      hdTexturesEnabled: state.hdTexturesEnabled,
+      localServerEnabled: state.localServerEnabled
+    },
+    memoryRecommendation: {
+      idealGb: calc.idealGb,
+      recommendedGb: calc.recommendedGb,
+      selectedXmxGb: calc.activeRamGb,
+      osReserveGb: calc.reserveGb
+    },
+    jvm: {
+      selectedProfileId: profile.id,
+      selectedProfileName: profile.name,
+      arguments: profile.args
+    },
+    modsStub: calc.compatibleMods.map((m) => ({
+      id: m.id,
+      name: m.name,
+      category: m.category,
+      ramImpactMb: m.ramImpactMb
+    }))
+  };
+
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  const slug = (state.packName || "modpack")
+    .toLowerCase()
+    .replace(/[^a-z0-9а-яё]+/gi, "-")
+    .replace(/^-|-$/g, "") || "modpack";
+  a.href = url;
+  a.download = `${slug}-draft.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  showSnackbar("JSON-черновик сохранён");
+}
+
+function hydrateStaticIcons() {
+  document.getElementById("rail-brand-icon").innerHTML = icon("cube", "md-icon--lg");
+  document.getElementById("topbar-logo").innerHTML = icon("cube");
+  document.getElementById("topbar-reset-btn").innerHTML = icon("restart");
+
+  document.querySelectorAll("[data-icon]").forEach((el) => {
+    const name = el.getAttribute("data-icon");
+    el.innerHTML = icon(name, el.closest(".md-btn") ? "md-icon--sm" : "");
+  });
+}
+
+function updateNavIndicators() {
+  document.querySelectorAll(".nav-item[data-nav]").forEach((btn) => {
+    const target = btn.getAttribute("data-nav");
+    const active = target === state.activeView;
+    btn.classList.toggle("nav-item--active", active);
+    if (active) {
+      btn.setAttribute("aria-current", "page");
+    } else {
+      btn.removeAttribute("aria-current");
+    }
+  });
+}
+
+function render(preserveFocusId = null) {
+  const { calc, jvmProfiles } = getComputed();
+
+  // Keep header title synced with pack name
+  const topbarTitle = document.getElementById("topbar-title");
+  if (topbarTitle) {
+    topbarTitle.textContent = state.packName.trim() || "MC Pack Builder";
+  }
+
+  // Toggle visible section
+  const views = {
+    general: document.getElementById("view-general"),
+    mods: document.getElementById("view-mods"),
+    runtime: document.getElementById("view-runtime"),
+    summary: document.getElementById("view-summary")
+  };
+
+  Object.entries(views).forEach(([key, section]) => {
+    section.hidden = key !== state.activeView;
+  });
+
+  if (state.activeView === "general") {
+    views.general.innerHTML = renderGeneralView(state, calc);
+  } else if (state.activeView === "mods") {
+    views.mods.innerHTML = renderModsView(state, calc);
+  } else if (state.activeView === "runtime") {
+    views.runtime.innerHTML = renderRuntimeView(state, calc, jvmProfiles);
+  } else if (state.activeView === "summary") {
+    views.summary.innerHTML = `<div class="summary-sheet summary-sheet--mobile-view">${renderSummaryContent(state, calc, jvmProfiles, true)}</div>`;
+  }
+
+  // Desktop persistent side sheet is always up to date
+  const sheet = document.getElementById("summary-sheet");
+  if (sheet) {
+    sheet.innerHTML = renderSummaryContent(state, calc, jvmProfiles, false);
+  }
+
+  updateNavIndicators();
+  saveState();
+
+  if (preserveFocusId) {
+    const focusEl = document.getElementById(preserveFocusId);
+    if (focusEl && typeof focusEl.focus === "function") {
+      focusEl.focus();
+      if (typeof focusEl.setSelectionRange === "function" && focusEl.type !== "range") {
+        const len = focusEl.value.length;
+        focusEl.setSelectionRange(len, len);
+      }
+    }
+  }
+}
+
+function setActiveView(viewId) {
+  state.activeView = viewId;
+  render();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function toggleDialog(open) {
+  const backdrop = document.getElementById("reset-dialog");
+  if (!backdrop) return;
+  backdrop.classList.toggle("md-dialog-backdrop--open", open);
+}
+
+function handleAction(action) {
+  const { calc, jvmProfiles } = getComputed();
+  if (action === "copy-active-jvm") {
+    const profile = jvmProfiles.find((p) => p.id === state.selectedJvmProfileId) || jvmProfiles[0];
+    copyText(profile.args, `Скопированы аргументы: ${profile.name}`);
+  } else if (action === "copy-markdown") {
+    copyText(buildMarkdownSummary(calc, jvmProfiles), "Сводка Markdown скопирована");
+  } else if (action === "export-json") {
+    exportDraftJson(calc, jvmProfiles);
+  }
+}
+
+function bindEvents() {
+  // Navigation clicks anywhere (rail, bottom bar, step buttons)
+  document.addEventListener("click", (event) => {
+    const navBtn = event.target.closest("[data-nav]");
+    if (navBtn) {
+      setActiveView(navBtn.getAttribute("data-nav"));
+      return;
+    }
+
+    const versionBtn = event.target.closest("[data-version]");
+    if (versionBtn) {
+      const nextVersion = versionBtn.getAttribute("data-version");
+      state.versionId = nextVersion;
+      state.activePresetId = null;
+      if (!isLoaderSupported(nextVersion, state.loaderId)) {
+        state.loaderId = getVersionInfo(nextVersion).loaders[0];
+      }
+      render();
+      return;
+    }
+
+    const loaderBtn = event.target.closest("[data-loader]");
+    if (loaderBtn && !loaderBtn.disabled) {
+      state.loaderId = loaderBtn.getAttribute("data-loader");
+      state.activePresetId = null;
+      render();
+      return;
+    }
+
+    const presetBtn = event.target.closest("[data-preset]");
+    if (presetBtn) {
+      const preset = PRESETS.find((p) => p.id === presetBtn.getAttribute("data-preset"));
+      if (preset) {
+        state.activePresetId = preset.id;
+        state.packName = preset.suggestedName;
+        state.versionId = preset.version;
+        state.loaderId = preset.loader;
+        state.selectedModIds = [...preset.mods];
+        state.shadersEnabled = preset.shadersEnabled;
+        state.hdTexturesEnabled = preset.hdTexturesEnabled;
+        state.localServerEnabled = preset.localServerEnabled;
+        state.manualRamGb = null;
+        render();
+        showSnackbar(`Применён пресет «${preset.name}»`);
+      }
+      return;
+    }
+
+    const catBtn = event.target.closest("[data-category]");
+    if (catBtn) {
+      state.modCategory = catBtn.getAttribute("data-category");
+      render();
+      return;
+    }
+
+    const modCard = event.target.closest("[data-toggle-mod]");
+    if (modCard) {
+      const modId = modCard.getAttribute("data-toggle-mod");
+      state.activePresetId = null;
+      if (state.selectedModIds.includes(modId)) {
+        state.selectedModIds = state.selectedModIds.filter((id) => id !== modId);
+      } else {
+        state.selectedModIds = [...state.selectedModIds, modId];
+      }
+      render();
+      return;
+    }
+
+    const ramChip = event.target.closest("[data-total-ram]");
+    if (ramChip) {
+      state.totalRamGb = Number(ramChip.getAttribute("data-total-ram"));
+      if (state.manualRamGb !== null && state.manualRamGb > state.totalRamGb - 1) {
+        state.manualRamGb = Math.max(1.5, state.totalRamGb - 1);
+      }
+      render();
+      return;
+    }
+
+    const selectJvm = event.target.closest("[data-select-jvm]");
+    if (selectJvm) {
+      state.selectedJvmProfileId = selectJvm.getAttribute("data-select-jvm");
+      render();
+      return;
+    }
+
+    const copyJvm = event.target.closest("[data-copy-jvm]");
+    if (copyJvm) {
+      const id = copyJvm.getAttribute("data-copy-jvm");
+      state.selectedJvmProfileId = id;
+      const { jvmProfiles } = getComputed();
+      const profile = jvmProfiles.find((p) => p.id === id);
+      if (profile) {
+        copyText(profile.args, `Скопированы аргументы: ${profile.name}`);
+      }
+      render();
+      return;
+    }
+
+    const actionBtn = event.target.closest("[data-action]");
+    if (actionBtn) {
+      handleAction(actionBtn.getAttribute("data-action"));
+      return;
+    }
+
+    if (event.target.closest("#toggle-compatible")) {
+      state.onlyCompatible = !state.onlyCompatible;
+      render();
+      return;
+    }
+
+    if (event.target.closest("#toggle-selected")) {
+      state.onlySelected = !state.onlySelected;
+      render();
+      return;
+    }
+
+    if (event.target.closest("#btn-clear-search")) {
+      state.modSearch = "";
+      render("input-mod-search");
+      return;
+    }
+
+    if (event.target.closest("#btn-clear-mod-filters")) {
+      state.modSearch = "";
+      state.modCategory = "all";
+      state.onlySelected = false;
+      render();
+      return;
+    }
+
+    if (event.target.closest("#btn-clear-mods")) {
+      state.selectedModIds = [];
+      state.activePresetId = null;
+      render();
+      showSnackbar("Список выбранных модов очищен");
+      return;
+    }
+
+    if (event.target.closest("#btn-select-recommended")) {
+      const targetIds = new Set([
+        "stub-fabric-api",
+        "stub-sodium",
+        "stub-lithium",
+        "stub-ferritecore",
+        "stub-modernfix",
+        "stub-entityculling",
+        "stub-jei",
+        "stub-mousetweaks",
+        "stub-appleskin",
+        "stub-foamfix"
+      ]);
+      const compatibleAdditions = MOD_STUBS.filter(
+        (m) => targetIds.has(m.id) && isModCompatible(m, state.versionId, state.loaderId)
+      ).map((m) => m.id);
+      state.selectedModIds = [...new Set([...state.selectedModIds, ...compatibleAdditions])];
+      state.activePresetId = null;
+      render();
+      showSnackbar("Добавлены базовые заглушки оптимизации и QoL");
+      return;
+    }
+
+    if (event.target.closest("#btn-prune-incompatible")) {
+      const { calc } = getComputed();
+      state.selectedModIds = calc.compatibleMods.map((m) => m.id);
+      render();
+      showSnackbar("Несовместимые заглушки удалены");
+      return;
+    }
+
+    if (event.target.closest("#btn-reset-manual-ram")) {
+      state.manualRamGb = null;
+      render();
+      showSnackbar("Включён автоподбор RAM");
+      return;
+    }
+  });
+
+  // Inputs (live updates without breaking typing focus)
+  document.addEventListener("input", (event) => {
+    const target = event.target;
+
+    if (target.id === "input-pack-name") {
+      state.packName = target.value;
+      state.activePresetId = null;
+      const counter = document.getElementById("pack-name-counter");
+      if (counter) counter.textContent = `${state.packName.length}/60`;
+      const topbarTitle = document.getElementById("topbar-title");
+      if (topbarTitle) topbarTitle.textContent = state.packName.trim() || "MC Pack Builder";
+      const { calc, jvmProfiles } = getComputed();
+      document.getElementById("summary-sheet").innerHTML = renderSummaryContent(state, calc, jvmProfiles, false);
+      saveState();
+      return;
+    }
+
+    if (target.id === "input-pack-author") {
+      state.packAuthor = target.value;
+      const { calc, jvmProfiles } = getComputed();
+      document.getElementById("summary-sheet").innerHTML = renderSummaryContent(state, calc, jvmProfiles, false);
+      saveState();
+      return;
+    }
+
+    if (target.id === "input-pack-desc") {
+      state.packDescription = target.value;
+      saveState();
+      return;
+    }
+
+    if (target.id === "input-mod-search") {
+      state.modSearch = target.value;
+      render("input-mod-search");
+      return;
+    }
+
+    if (target.id === "slider-total-ram") {
+      const idx = Number(target.value);
+      state.totalRamGb = SYSTEM_RAM_OPTIONS[idx] || 16;
+      if (state.manualRamGb !== null && state.manualRamGb > state.totalRamGb - 1) {
+        state.manualRamGb = Math.max(1.5, state.totalRamGb - 1);
+      }
+      render("slider-total-ram");
+      return;
+    }
+
+    if (target.id === "slider-manual-ram") {
+      state.manualRamGb = Number(target.value);
+      render("slider-manual-ram");
+    }
+  });
+
+  // Switches
+  document.addEventListener("change", (event) => {
+    const target = event.target;
+    if (target.id === "switch-shaders") {
+      state.shadersEnabled = target.checked;
+      render();
+    } else if (target.id === "switch-hd") {
+      state.hdTexturesEnabled = target.checked;
+      render();
+    } else if (target.id === "switch-server") {
+      state.localServerEnabled = target.checked;
+      render();
+    }
+  });
+
+  // Topbar actions
+  document.getElementById("topbar-copy-jvm").addEventListener("click", () => handleAction("copy-active-jvm"));
+  document.getElementById("topbar-theme-btn").addEventListener("click", () => {
+    currentTheme = currentTheme === "dark" ? "light" : "dark";
+    applyTheme(currentTheme);
+  });
+  document.getElementById("rail-theme-btn").addEventListener("click", () => {
+    currentTheme = currentTheme === "dark" ? "light" : "dark";
+    applyTheme(currentTheme);
+  });
+  document.getElementById("topbar-reset-btn").addEventListener("click", () => toggleDialog(true));
+
+  // Reset dialog
+  document.getElementById("reset-cancel-btn").addEventListener("click", () => toggleDialog(false));
+  document.getElementById("reset-confirm-btn").addEventListener("click", () => {
+    state = createDefaultState();
+    toggleDialog(false);
+    render();
+    showSnackbar("Сборка сброшена к настройкам по умолчанию");
+  });
+  document.getElementById("reset-dialog").addEventListener("click", (event) => {
+    if (event.target.id === "reset-dialog") toggleDialog(false);
+  });
+
+  // Escape closes dialog
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") toggleDialog(false);
+  });
+
+  // M3 Top App Bar scroll elevation transition
+  window.addEventListener("scroll", () => {
+    const bar = document.getElementById("top-app-bar");
+    if (bar) {
+      bar.classList.toggle("top-app-bar--scrolled", window.scrollY > 8);
+    }
+  }, { passive: true });
+}
+
+hydrateStaticIcons();
+applyTheme(currentTheme);
+bindEvents();
+render();

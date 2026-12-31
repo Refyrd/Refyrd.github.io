@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MC Pack Builder — Конструктор сборок Minecraft</title>
+  <meta name="description" content="Конструктор сборок Minecraft в стиле Material Design 3: выбор версии, ядра, модов-заглушек, расчёт оптимальной оперативной памяти и подбор аргументов Java." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Roboto+Flex:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/tokens.css" />
+  <link rel="stylesheet" href="css/components.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Перейти к содержимому</a>
+
+  <div class="app-shell">
+    <!-- Navigation Rail (Desktop) / Bottom Navigation Bar (Mobile) -->
+    <nav class="nav-rail" aria-label="Разделы конструктора">
+      <div class="nav-rail__brand" aria-hidden="true" id="rail-brand-icon"></div>
+
+      <ul class="nav-rail__list" id="nav-list">
+        <li>
+          <button type="button" class="nav-item nav-item--active" data-nav="general" aria-current="page">
+            <span class="nav-item__pill" data-icon="tune"></span>
+            <span>Сборка</span>
+          </button>
+        </li>
+        <li>
+          <button type="button" class="nav-item" data-nav="mods">
+            <span class="nav-item__pill" data-icon="extension"></span>
+            <span>Моды</span>
+          </button>
+        </li>
+        <li>
+          <button type="button" class="nav-item" data-nav="runtime">
+            <span class="nav-item__pill" data-icon="memory"></span>
+            <span>Java и RAM</span>
+          </button>
+        </li>
+        <li class="nav-item--mobile-only">
+          <button type="button" class="nav-item" data-nav="summary">
+            <span class="nav-item__pill" data-icon="checklist"></span>
+            <span>Итог</span>
+          </button>
+        </li>
+      </ul>
+
+      <div class="nav-rail__footer">
+        <button type="button" class="md-icon-btn md-state" id="rail-theme-btn" aria-label="Переключить тему" title="Переключить тему"></button>
+      </div>
+    </nav>
+
+    <!-- Top App Bar -->
+    <header class="top-app-bar" id="top-app-bar">
+      <div class="top-app-bar__title-group">
+        <div class="top-app-bar__logo" aria-hidden="true" id="topbar-logo"></div>
+        <div style="min-width: 0; display: flex; align-items: center; gap: 10px;">
+          <h1 class="top-app-bar__title md-title-large" id="topbar-title">MC Pack Builder</h1>
+          <span class="md-badge md-badge--tertiary top-app-bar__subtitle">Оболочка (заглушки без API)</span>
+        </div>
+      </div>
+
+      <div class="top-app-bar__actions">
+        <button type="button" class="md-btn md-btn--tonal md-btn--sm md-state" id="topbar-copy-jvm">
+          <span data-icon="copy"></span>
+          <span>Копировать JVM</span>
+        </button>
+        <button type="button" class="md-icon-btn md-state" id="topbar-theme-btn" aria-label="Переключить тему" title="Переключить тему"></button>
+        <button type="button" class="md-icon-btn md-state" id="topbar-reset-btn" aria-label="Сбросить сборку" title="Сбросить сборку"></button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="main-content" id="main-content">
+      <section class="view-section" id="view-general" aria-labelledby="heading-general"></section>
+      <section class="view-section" id="view-mods" aria-labelledby="heading-mods" hidden></section>
+      <section class="view-section" id="view-runtime" aria-labelledby="heading-runtime" hidden></section>
+      <section class="view-section" id="view-summary" aria-labelledby="heading-summary" hidden></section>
+    </main>
+
+    <!-- Persistent Summary Side Sheet (Desktop) -->
+    <aside class="summary-sheet" id="summary-sheet" aria-label="Сводка сборки"></aside>
+  </div>
+
+  <!-- Confirmation Dialog (Reset) -->
+  <div class="md-dialog-backdrop" id="reset-dialog" role="dialog" aria-modal="true" aria-labelledby="reset-dialog-title">
+    <div class="md-dialog">
+      <h2 class="md-headline-small" id="reset-dialog-title" style="margin: 0;">Сбросить сборку?</h2>
+      <p class="md-body-medium" style="margin: 0; color: var(--md-sys-color-on-surface-variant);">
+        Название, выбранные моды, версия, настройки RAM и активный профиль Java будут возвращены к значениям по умолчанию.
+      </p>
+      <div class="md-dialog__actions">
+        <button type="button" class="md-btn md-btn--text md-state" id="reset-cancel-btn">Отмена</button>
+        <button type="button" class="md-btn md-btn--filled md-state" id="reset-confirm-btn">Сбросить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Snackbar -->
+  <div class="md-snackbar" id="snackbar" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
