@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MC Pack Builder — Конструктор сборок Minecraft</title>
-  <meta name="description" content="Конструктор сборок Minecraft в стиле Material Design 3: выбор версии, ядра, модов-заглушек, расчёт оптимальной оперативной памяти и подбор аргументов Java." />
+  <meta name="description" content="Пошаговый конструктор сборок Minecraft в стиле Material Design 3: название, версия, ядро, моды-заглушки, расчёт оперативной памяти и подбор аргументов Java." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Roboto+Flex:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/tokens.css" />
   <link rel="stylesheet" href="css/components.css" />
   <link rel="stylesheet" href="css/layout.css" />
@@ -17,14 +17,20 @@
 
   <div class="app-shell">
     <!-- Navigation Rail (Desktop) / Bottom Navigation Bar (Mobile) -->
-    <nav class="nav-rail" aria-label="Разделы конструктора">
+    <nav class="nav-rail" aria-label="Этапы создания сборки">
       <div class="nav-rail__brand" aria-hidden="true" id="rail-brand-icon"></div>
 
       <ul class="nav-rail__list" id="nav-list">
         <li>
-          <button type="button" class="nav-item nav-item--active" data-nav="general" aria-current="page">
-            <span class="nav-item__pill" data-icon="tune"></span>
-            <span>Сборка</span>
+          <button type="button" class="nav-item nav-item--active" data-nav="name" aria-current="page">
+            <span class="nav-item__pill" data-icon="edit"></span>
+            <span>Название</span>
+          </button>
+        </li>
+        <li>
+          <button type="button" class="nav-item" data-nav="platform">
+            <span class="nav-item__pill" data-icon="layers"></span>
+            <span>Версия</span>
           </button>
         </li>
         <li>
@@ -34,15 +40,15 @@
           </button>
         </li>
         <li>
-          <button type="button" class="nav-item" data-nav="runtime">
+          <button type="button" class="nav-item" data-nav="memory">
             <span class="nav-item__pill" data-icon="memory"></span>
-            <span>Java и RAM</span>
+            <span>Память</span>
           </button>
         </li>
-        <li class="nav-item--mobile-only">
-          <button type="button" class="nav-item" data-nav="summary">
-            <span class="nav-item__pill" data-icon="checklist"></span>
-            <span>Итог</span>
+        <li>
+          <button type="button" class="nav-item" data-nav="java">
+            <span class="nav-item__pill" data-icon="terminal"></span>
+            <span>Java</span>
           </button>
         </li>
       </ul>
@@ -58,7 +64,7 @@
         <div class="top-app-bar__logo" aria-hidden="true" id="topbar-logo"></div>
         <div style="min-width: 0; display: flex; align-items: center; gap: 10px;">
           <h1 class="top-app-bar__title md-title-large" id="topbar-title">MC Pack Builder</h1>
-          <span class="md-badge md-badge--tertiary top-app-bar__subtitle">Оболочка (заглушки без API)</span>
+          <span class="md-badge md-badge--tertiary top-app-bar__subtitle">Оболочка без API</span>
         </div>
       </div>
 
@@ -74,10 +80,14 @@
 
     <!-- Main Workspace -->
     <main class="main-content" id="main-content">
-      <section class="view-section" id="view-general" aria-labelledby="heading-general"></section>
+      <!-- Guided 5-step M3 Stepper -->
+      <div class="stepper-shell" id="stepper-shell" aria-label="Прогресс по этапам"></div>
+
+      <section class="view-section" id="view-name" aria-labelledby="heading-name"></section>
+      <section class="view-section" id="view-platform" aria-labelledby="heading-platform" hidden></section>
       <section class="view-section" id="view-mods" aria-labelledby="heading-mods" hidden></section>
-      <section class="view-section" id="view-runtime" aria-labelledby="heading-runtime" hidden></section>
-      <section class="view-section" id="view-summary" aria-labelledby="heading-summary" hidden></section>
+      <section class="view-section" id="view-memory" aria-labelledby="heading-memory" hidden></section>
+      <section class="view-section" id="view-java" aria-labelledby="heading-java" hidden></section>
     </main>
 
     <!-- Persistent Summary Side Sheet (Desktop) -->

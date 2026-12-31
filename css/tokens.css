@@ -73,10 +73,10 @@
   --md-sys-shape-corner-extra-large: 28px;
   --md-sys-shape-corner-full: 9999px;
 
-  /* Typography Families */
-  --md-ref-typeface-plain: "Roboto", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --md-ref-typeface-brand: "Roboto Flex", "Roboto", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --md-ref-typeface-mono: "JetBrains Mono", "Cascadia Code", "Consolas", ui-monospace, monospace;
+  /* Typography Families — Google Sans everywhere */
+  --md-ref-typeface-plain: "Google Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --md-ref-typeface-brand: "Google Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --md-ref-typeface-mono: "Google Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
 
   /* Motion Tokens (M3 easing & duration) */
   --md-sys-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
