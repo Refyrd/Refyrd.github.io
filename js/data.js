@@ -60,7 +60,7 @@ export const MOD_CATEGORIES = [
     id: "visual",
     name: "Визуал",
     icon: "sun",
-    desc: "Шейдеры, стыки текстур, объёмные скины, свет и звук"
+    desc: "Партиклы, эффекты в инвентаре, анимации, шейдеры, свет и звук"
   }
 ];
 
@@ -509,7 +509,189 @@ export const MOD_STUBS = [
     side: "Клиент"
   },
 
-  // Visual (client polish)
+  // Visual (particles, inventory effects, animations, shaders, sound)
+  {
+    id: "stub-inventory-particles",
+    slug: "inventory-particles",
+    name: "Inventory Particles",
+    icon: "bulb",
+    category: "visual",
+    summary: "Живые партиклы прямо в инвентаре и контейнерах вокруг предметов.",
+    ramImpactMb: 45,
+    loaders: ["fabric", "forge", "neoforge"],
+    minVersion: "1.19.2",
+    maxVersion: "26.9.9",
+    side: "Клиент"
+  },
+  {
+    id: "stub-inventory-animations",
+    slug: "inventory-animations",
+    name: "Inventory Animations",
+    icon: "layers",
+    category: "visual",
+    summary: "Плавное появление, масштаб и затухание при открытии инвентаря и меню.",
+    ramImpactMb: 20,
+    loaders: ["fabric", "neoforge"],
+    minVersion: "1.20.1",
+    maxVersion: "26.9.9",
+    side: "Клиент"
+  },
+  {
+    id: "stub-visuality",
+    slug: "visuality",
+    name: "Visuality",
+    icon: "sun",
+    category: "visual",
+    summary: "Красивые партиклы: искры ударов, блеск кристаллов, брызги воды и светлячки.",
+    ramImpactMb: 40,
+    loaders: ["fabric", "quilt"],
+    minVersion: "1.18.2",
+    maxVersion: "26.9.9",
+    side: "Клиент"
+  },
+  {
+    id: "stub-subtle-effects",
+    slug: "subtle-effects",
+    name: "Subtle Effects",
+    icon: "bulb",
+    category: "visual",
+    summary: "Множество мелких атмосферных партиклов, пара, пыли и деталей в мире.",
+    ramImpactMb: 55,
+    loaders: ["fabric", "forge", "neoforge"],
+    minVersion: "1.20.1",
+    maxVersion: "26.9.9",
+    side: "Клиент"
+  },
+  {
+    id: "stub-fallingleaves",
+    slug: "fallingleaves",
+    name: "Falling Leaves",
+    icon: "layers",
+    category: "visual",
+    summary: "Падающие листья с деревьев, цвет зависит от биома и типа листвы.",
+    ramImpactMb: 30,
+    loaders: ["fabric"],
+    minVersion: "1.16.5",
+    maxVersion: "26.9.9",
+    side: "Клиент"
+  },
+  {
+    id: "stub-make-bubbles-pop",
+    slug: "make_bubbles_pop",
+    name: "Make Bubbles Pop",
+    icon: "bulb",
+    category: "visual",
+    summary: "Реалистично лопающиеся пузырьки на поверхности воды и под водой.",
+    ramImpactMb: 20,
+    loaders: ["fabric", "forge", "neoforge", "quilt"],
+    minVersion: "1.16.5",
+    maxVersion: "26.9.9",
+    side: "Клиент"
+  },
+  {
+    id: "stub-explosive-enhancement",
+    slug: "explosive-enhancement",
+    name: "Explosive Enhancement",
+    icon: "boltTimer",
+    category: "visual",
+    summary: "Переработанные партиклы и ударная волна от взрывов TNT и криперов.",
+    ramImpactMb: 35,
+    loaders: ["fabric"],
+    minVersion: "1.18.2",
+    maxVersion: "26.9.9",
+    side: "Клиент"
+  },
+  {
+    id: "stub-wakes",
+    slug: "wakes",
+    name: "Wakes",
+    icon: "horizon",
+    category: "visual",
+    summary: "Круги и пенный след на воде от лодок, игроков и падающих сущностей.",
+    ramImpactMb: 40,
+    loaders: ["fabric"],
+    minVersion: "1.19.2",
+    maxVersion: "26.9.9",
+    side: "Клиент"
+  },
+  {
+    id: "stub-eating-animation",
+    slug: "eating-animation",
+    name: "Eating Animation",
+    icon: "heart",
+    category: "visual",
+    summary: "Плавная анимация откусывания еды и питья зелий прямо в руке.",
+    ramImpactMb: 20,
+    loaders: ["fabric"],
+    minVersion: "1.16.5",
+    maxVersion: "26.9.9",
+    side: "Клиент"
+  },
+  {
+    id: "stub-not-enough-animations",
+    slug: "not-enough-animations",
+    name: "Not Enough Animations",
+    icon: "person",
+    category: "visual",
+    summary: "Добавляет анимации от третьего лица (еда, карты, подзорная труба и др.).",
+    ramImpactMb: 30,
+    loaders: ["fabric", "forge", "neoforge"],
+    minVersion: "1.16.5",
+    maxVersion: "26.9.9",
+    side: "Клиент"
+  },
+  {
+    id: "stub-first-person-model",
+    slug: "first-person-model",
+    name: "First-person Model",
+    icon: "person",
+    category: "visual",
+    summary: "Показывает тело, ноги и движения персонажа при взгляде вниз от первого лица.",
+    ramImpactMb: 35,
+    loaders: ["fabric", "forge", "neoforge"],
+    minVersion: "1.16.5",
+    maxVersion: "26.9.9",
+    side: "Клиент"
+  },
+  {
+    id: "stub-blur-plus",
+    slug: "blur-plus",
+    name: "Blur+",
+    icon: "display",
+    category: "visual",
+    summary: "Мягкое размытие фона при открытии инвентаря, сундуков и паузы.",
+    ramImpactMb: 30,
+    loaders: ["fabric", "neoforge", "quilt"],
+    minVersion: "1.20.1",
+    maxVersion: "26.9.9",
+    side: "Клиент"
+  },
+  {
+    id: "stub-emf",
+    slug: "entity-model-features",
+    name: "[EMF] Entity Model Features",
+    icon: "cube",
+    category: "visual",
+    summary: "Поддержка анимированных моделей мобов (нужно для Fresh Animations).",
+    ramImpactMb: 45,
+    loaders: ["fabric", "forge", "neoforge", "quilt"],
+    minVersion: "1.18.2",
+    maxVersion: "26.9.9",
+    side: "Клиент"
+  },
+  {
+    id: "stub-etf",
+    slug: "entitytexturefeatures",
+    name: "[ETF] Entity Texture Features",
+    icon: "layers",
+    category: "visual",
+    summary: "Случайные и светящиеся текстуры мобов, моргание и поддержка ресурспаков.",
+    ramImpactMb: 40,
+    loaders: ["fabric", "forge", "neoforge", "quilt"],
+    minVersion: "1.18.2",
+    maxVersion: "26.9.9",
+    side: "Клиент"
+  },
   {
     id: "stub-iris",
     slug: "iris",

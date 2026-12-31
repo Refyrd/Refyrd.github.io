@@ -682,7 +682,7 @@ export function renderMemoryView(state, calc) {
     <div class="md-card stack-md">
       <div class="row-between">
         <span class="md-title-medium">Оперативная память (ОЗУ)</span>
-        <span class="md-headline-small" style="color: var(--md-sys-color-primary);">${state.totalRamGb} ГБ</span>
+        <span class="md-headline-small" id="mem-total-label" style="color: var(--md-sys-color-primary);">${state.totalRamGb} ГБ</span>
       </div>
 
       <div class="md-slider-wrap">
@@ -752,23 +752,25 @@ export function renderMemoryView(state, calc) {
     <div class="md-card stack-md">
       <div class="row-between">
         <h2 class="md-title-medium" style="margin: 0;">Наш расчёт для вашей сборки</h2>
-        ${
-          state.manualRamGb !== null
-            ? `<button type="button" class="md-btn md-btn--text md-btn--sm md-state" id="btn-reset-manual-ram">Вернуть авто (${formatGb(calc.recommendedGb)})</button>`
-            : `<span class="md-badge md-badge--primary">Подобрано автоматически</span>`
-        }
+        <span id="mem-auto-slot">
+          ${
+            state.manualRamGb !== null
+              ? `<button type="button" class="md-btn md-btn--text md-btn--sm md-state" id="btn-reset-manual-ram">Вернуть авто (${formatGb(calc.recommendedGb)})</button>`
+              : `<span class="md-badge md-badge--primary">Подобрано автоматически</span>`
+          }
+        </span>
       </div>
 
       <div class="stat-grid">
         <div class="stat-tile stat-tile--highlight">
           <span class="stat-tile__label">Выделить Minecraft</span>
-          <span class="stat-tile__value">${formatGb(calc.activeRamGb)}</span>
-          <span class="stat-tile__hint">${state.manualRamGb !== null ? "Задано вручную" : `В настройках: -Xmx${Math.round(calc.activeRamGb * 1024)}M`}</span>
+          <span class="stat-tile__value" id="mem-active-value">${formatGb(calc.activeRamGb)}</span>
+          <span class="stat-tile__hint" id="mem-active-hint">${state.manualRamGb !== null ? "Задано вручную" : `В настройках: -Xmx${Math.round(calc.activeRamGb * 1024)}M`}</span>
         </div>
         <div class="stat-tile">
           <span class="stat-tile__label">Останется системе</span>
-          <span class="stat-tile__value">${formatGb(calc.remainingForOsGb)}</span>
-          <span class="stat-tile__hint">Нужный запас: ${formatGb(calc.reserveGb)}</span>
+          <span class="stat-tile__value" id="mem-os-value">${formatGb(calc.remainingForOsGb)}</span>
+          <span class="stat-tile__hint" id="mem-os-hint">Нужный запас: ${formatGb(calc.reserveGb)}</span>
         </div>
         <div class="stat-tile">
           <span class="stat-tile__label">Нужная версия Java</span>
@@ -778,19 +780,19 @@ export function renderMemoryView(state, calc) {
       </div>
 
       <div class="stack-sm">
-        <div class="ram-bar" role="img" aria-label="Распределение ${state.totalRamGb} ГБ оперативной памяти">
-          <div class="ram-bar__seg ${isOverBudget ? "ram-bar__seg--over" : "ram-bar__seg--mc"}" style="width: ${mcPct.toFixed(1)}%;"></div>
-          <div class="ram-bar__seg ram-bar__seg--os" style="width: ${reserveTargetPct.toFixed(1)}%;"></div>
-          <div class="ram-bar__seg ram-bar__seg--free" style="width: ${freePct.toFixed(1)}%;"></div>
+        <div class="ram-bar" id="mem-bar" role="img" aria-label="Распределение ${state.totalRamGb} ГБ оперативной памяти">
+          <div class="ram-bar__seg ${isOverBudget ? "ram-bar__seg--over" : "ram-bar__seg--mc"}" id="mem-bar-mc" style="width: ${mcPct.toFixed(1)}%;"></div>
+          <div class="ram-bar__seg ram-bar__seg--os" id="mem-bar-os" style="width: ${reserveTargetPct.toFixed(1)}%;"></div>
+          <div class="ram-bar__seg ram-bar__seg--free" id="mem-bar-free" style="width: ${freePct.toFixed(1)}%;"></div>
         </div>
         <div class="ram-legend">
           <span class="ram-legend__item">
-            <span class="ram-legend__dot" style="background: ${isOverBudget ? "var(--md-sys-color-error)" : "var(--md-sys-color-primary)"};"></span>
-            Minecraft: ${formatGb(calc.activeRamGb)}
+            <span class="ram-legend__dot" id="mem-dot-mc" style="background: ${isOverBudget ? "var(--md-sys-color-error)" : "var(--md-sys-color-primary)"};"></span>
+            <span id="mem-legend-mc">Minecraft: ${formatGb(calc.activeRamGb)}</span>
           </span>
           <span class="ram-legend__item">
             <span class="ram-legend__dot" style="background: var(--md-sys-color-tertiary);"></span>
-            Запас Windows: ${formatGb(calc.reserveGb)}
+            <span id="mem-legend-os">Запас Windows: ${formatGb(calc.reserveGb)}</span>
           </span>
           <span class="ram-legend__item">
             <span class="ram-legend__dot" style="background: var(--md-sys-color-secondary-container);"></span>
@@ -799,7 +801,7 @@ export function renderMemoryView(state, calc) {
         </div>
       </div>
 
-      <div class="md-banner ${bannerTone}">
+      <div class="md-banner ${bannerTone}" id="mem-status-banner">
         ${icon(bannerIcon)}
         <div>
           <strong>${escapeHtml(calc.statusTitle)}.</strong> ${escapeHtml(calc.statusMessage)}
@@ -815,7 +817,7 @@ export function renderMemoryView(state, calc) {
           <div class="md-slider-wrap">
             <div class="row-between">
               <label for="slider-manual-ram" class="md-label-medium">Сколько выделить (-Xmx)</label>
-              <span class="md-label-large">${formatGb(calc.activeRamGb)}</span>
+              <span class="md-label-large" id="mem-manual-value">${formatGb(calc.activeRamGb)}</span>
             </div>
             <input
               type="range"

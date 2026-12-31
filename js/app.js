@@ -21,6 +21,7 @@ import {
 import { createZipBlob } from "./zip.js";
 import {
   STEPS,
+  escapeHtml,
   renderStepper,
   renderNameView,
   renderPlatformView,
@@ -510,6 +511,106 @@ function render(preserveFocus = null) {
   }
 }
 
+function updateMemoryViewInPlace() {
+  const { calc } = getComputed();
+  const ramIdx = Math.max(0, SYSTEM_RAM_OPTIONS.indexOf(state.totalRamGb));
+  const sliderFill = (ramIdx / (SYSTEM_RAM_OPTIONS.length - 1)) * 100;
+
+  const totalSlider = document.getElementById("slider-total-ram");
+  if (totalSlider) totalSlider.style.setProperty("--slider-fill", `${sliderFill}%`);
+
+  const totalLabel = document.getElementById("mem-total-label");
+  if (totalLabel) totalLabel.textContent = `${state.totalRamGb} ГБ`;
+
+  document.querySelectorAll("[data-total-ram]").forEach((chip) => {
+    const selected = Number(chip.getAttribute("data-total-ram")) === state.totalRamGb;
+    chip.classList.toggle("md-chip--selected", selected);
+    chip.setAttribute("aria-pressed", String(selected));
+  });
+
+  const activeVal = document.getElementById("mem-active-value");
+  if (activeVal) activeVal.textContent = formatGb(calc.activeRamGb);
+
+  const activeHint = document.getElementById("mem-active-hint");
+  if (activeHint) {
+    activeHint.textContent = state.manualRamGb !== null
+      ? "Задано вручную"
+      : `В настройках: -Xmx${Math.round(calc.activeRamGb * 1024)}M`;
+  }
+
+  const osVal = document.getElementById("mem-os-value");
+  if (osVal) osVal.textContent = formatGb(calc.remainingForOsGb);
+
+  const osHint = document.getElementById("mem-os-hint");
+  if (osHint) osHint.textContent = `Нужный запас: ${formatGb(calc.reserveGb)}`;
+
+  const mcPct = Math.min(100, (calc.activeRamGb / state.totalRamGb) * 100);
+  const reserveTargetPct = Math.min(100 - mcPct, (calc.reserveGb / state.totalRamGb) * 100);
+  const freePct = Math.max(0, 100 - mcPct - reserveTargetPct);
+  const isOverBudget = calc.activeRamGb > state.totalRamGb - 1;
+
+  const bar = document.getElementById("mem-bar");
+  if (bar) bar.setAttribute("aria-label", `Распределение ${state.totalRamGb} ГБ оперативной памяти`);
+
+  const barMc = document.getElementById("mem-bar-mc");
+  if (barMc) {
+    barMc.style.width = `${mcPct.toFixed(1)}%`;
+    barMc.className = `ram-bar__seg ${isOverBudget ? "ram-bar__seg--over" : "ram-bar__seg--mc"}`;
+  }
+  const barOs = document.getElementById("mem-bar-os");
+  if (barOs) barOs.style.width = `${reserveTargetPct.toFixed(1)}%`;
+  const barFree = document.getElementById("mem-bar-free");
+  if (barFree) barFree.style.width = `${freePct.toFixed(1)}%`;
+
+  const dotMc = document.getElementById("mem-dot-mc");
+  if (dotMc) dotMc.style.background = isOverBudget ? "var(--md-sys-color-error)" : "var(--md-sys-color-primary)";
+  const legendMc = document.getElementById("mem-legend-mc");
+  if (legendMc) legendMc.textContent = `Minecraft: ${formatGb(calc.activeRamGb)}`;
+  const legendOs = document.getElementById("mem-legend-os");
+  if (legendOs) legendOs.textContent = `Запас Windows: ${formatGb(calc.reserveGb)}`;
+
+  const autoSlot = document.getElementById("mem-auto-slot");
+  if (autoSlot) {
+    autoSlot.innerHTML =
+      state.manualRamGb !== null
+        ? `<button type="button" class="md-btn md-btn--text md-btn--sm md-state" id="btn-reset-manual-ram">Вернуть авто (${formatGb(calc.recommendedGb)})</button>`
+        : `<span class="md-badge md-badge--primary">Подобрано автоматически</span>`;
+  }
+
+  const banner = document.getElementById("mem-status-banner");
+  if (banner) {
+    const tone =
+      calc.status === "error"
+        ? "md-banner--error"
+        : calc.status === "warning"
+          ? "md-banner--warning"
+          : calc.status === "info"
+            ? "md-banner--info"
+            : "md-banner--success";
+    const bannerIcon = calc.status === "error" || calc.status === "warning" ? "warning" : "info";
+    banner.className = `md-banner ${tone}`;
+    banner.innerHTML = `${icon(bannerIcon)}<div><strong>${escapeHtml(calc.statusTitle)}.</strong> ${escapeHtml(calc.statusMessage)}</div>`;
+  }
+
+  const manualMax = Math.max(2, state.totalRamGb - 1);
+  const manualVal = Math.min(manualMax, Math.max(1.5, state.manualRamGb !== null ? state.manualRamGb : calc.recommendedGb));
+  const manualPct = ((manualVal - 1.5) / Math.max(0.5, manualMax - 1.5)) * 100;
+
+  const manualSlider = document.getElementById("slider-manual-ram");
+  if (manualSlider) {
+    manualSlider.max = String(manualMax);
+    if (document.activeElement !== manualSlider) {
+      manualSlider.value = String(manualVal);
+    }
+    manualSlider.style.setProperty("--slider-fill", `${manualPct}%`);
+  }
+
+  const manualLabel = document.getElementById("mem-manual-value");
+  if (manualLabel) manualLabel.textContent = formatGb(calc.activeRamGb);
+
+  saveState();
+}
+
 function setActiveView(viewId) {
   if (!VALID_VIEWS.has(viewId)) return;
   state.activeView = viewId;
@@ -795,13 +896,13 @@ function bindEvents() {
       if (state.manualRamGb !== null && state.manualRamGb > state.totalRamGb - 1) {
         state.manualRamGb = Math.max(1.5, state.totalRamGb - 1);
       }
-      render({ id: "slider-total-ram" });
+      updateMemoryViewInPlace();
       return;
     }
 
     if (target.id === "slider-manual-ram") {
       state.manualRamGb = Number(target.value);
-      render({ id: "slider-manual-ram" });
+      updateMemoryViewInPlace();
     }
   });
 

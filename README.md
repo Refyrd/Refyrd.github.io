@@ -9,7 +9,7 @@ Russian documentation is available in [README-RU.md](README-RU.md).
 - Live synchronization (no API key or backend required, with automatic offline fallback):
   - Minecraft release list from Modrinth `tag/game_version`.
   - Exact loader availability and versions from Fabric Meta, Quilt Meta, and Prism Launcher Meta (`Fabric`, `NeoForge`, `Forge`, `Quilt`).
-  - Real mod metadata, icons, and exact version compatibility from Modrinth API (`36` curated verified Modrinth mods plus live Modrinth search).
+  - Real mod metadata, icons, and exact version compatibility from Modrinth API (`50` curated verified Modrinth mods plus live Modrinth search).
 - Centered 5-step guided wizard with no right sidebar or ads:
   1. Modpack name, optional author/description, quick name options, and topic toggle buttons (`Оптимизация`, `Удобство`, `Визуал`).
   2. Live-synced Minecraft version picker (with search and all-releases toggle) and loader cards showing exact compatible loader versions.
