@@ -749,6 +749,25 @@ export function renderJavaResultView(state, calc, jvmProfiles) {
     `;
   }).join("");
 
+  const powerPickId = activeJava >= 25 ? "zgc-modern" : activeJava >= 21 ? "zgc-gen" : activeJava >= 17 ? "shenandoah" : "aikar-g1gc";
+  const quickTierButtons = [
+    { id: "compact-low-ram", label: "Слабые ПК (экономия)", hint: "4–8 ГБ ОЗУ" },
+    { id: "universal-g1gc", label: "Любой / средний ПК", hint: "Универсально" },
+    { id: "aikar-g1gc", label: "Тонкая настройка", hint: "Aikar G1GC" },
+    { id: powerPickId, label: "Мощные ПК", hint: activeJava >= 21 ? "ZGC" : activeJava >= 17 ? "Shenandoah" : "Aikar" }
+  ]
+    .filter((item, idx, arr) => arr.findIndex((x) => x.id === item.id) === idx)
+    .map((item) => {
+      const selected = state.selectedJvmProfileId === item.id;
+      return `
+        <button type="button" class="md-chip md-chip--pill md-state ${selected ? "md-chip--selected" : ""}" data-select-jvm="${item.id}" aria-pressed="${selected}">
+          ${selected ? icon("check", "md-icon--sm") : ""}
+          <span>${escapeHtml(item.label)}: ${escapeHtml(item.hint)}</span>
+        </button>
+      `;
+    })
+    .join("");
+
   const profileCards = jvmProfiles
     .map((profile) => {
       const active = state.selectedJvmProfileId === profile.id;
@@ -761,6 +780,7 @@ export function renderJavaResultView(state, calc, jvmProfiles) {
                 <span class="md-badge md-badge--${profile.badgeTone}">${escapeHtml(profile.badge)}</span>
                 <span class="md-badge md-badge--outline">${escapeHtml(profile.javaTag)}</span>
               </div>
+              <p class="md-body-small" style="margin: 6px 0 0; color: var(--md-sys-color-primary); font-weight: 500;">Подойдёт для: ${escapeHtml(profile.audience)}</p>
               <p class="jvm-card__summary">${escapeHtml(profile.summary)}</p>
             </div>
             <div class="row-wrap">
@@ -893,11 +913,12 @@ export function renderJavaResultView(state, calc, jvmProfiles) {
 
     <div class="stack-md">
       <div>
-        <h2 class="md-title-large" style="margin: 0;">Выберите подходящий профиль</h2>
+        <h2 class="md-title-large" style="margin: 0;">Профили по универсальности</h2>
         <p class="md-body-small" style="margin: 2px 0 0; color: var(--md-sys-color-on-surface-variant);">
-          Если не хотите разбираться, оставьте первый профиль (${escapeHtml(activeProfile.name)}).
+          Сначала идут универсальные и экономичные, ниже тонкая настройка и профили для мощных ПК. Сейчас выбран: ${escapeHtml(activeProfile.name)}.
         </p>
       </div>
+      <div class="md-chip-group" role="group" aria-label="Быстрый выбор профиля по мощности ПК">${quickTierButtons}</div>
       <div class="jvm-list">${profileCards}</div>
     </div>
 

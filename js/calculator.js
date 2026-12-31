@@ -202,10 +202,11 @@ export function buildJvmProfiles(calc, javaVersionOverride = null) {
   profiles.push({
     id: "universal-g1gc",
     name: "Универсальный G1GC",
-    badge: "Подходит всем",
+    badge: "Универсально",
     badgeTone: "primary",
+    audience: "Любой ПК: слабый, средний, мощный",
     javaTag: "Java 8 / 17 / 21 / 25",
-    summary: "Максимально совместимый профиль без экспериментальных и устаревших флагов.",
+    summary: "Безопасные базовые флаги без экспериментальных и устаревших опций. Подойдёт всем, если не хочется разбираться.",
     notes: [
       "Работает одинаково стабильно на Java 8, 17, 21 и 25 в любом лаунчере.",
       "Не использует удалённые опции вроде -XX:+ZGenerational или -XX:+UseConcMarkSweepGC.",
@@ -221,16 +222,41 @@ export function buildJvmProfiles(calc, javaVersionOverride = null) {
     ].join(" ")
   });
 
-  // 2. Aikar's Flags (tuned G1GC for heap size)
+  // 2. Lightweight / Memory-saving profile (ordered right after Universal for low-RAM PCs)
+  const compactXms = toJvmMemFlag(Math.max(1, roundToCleanGb(calc.activeRamGb * 512)));
+  profiles.push({
+    id: "compact-low-ram",
+    name: "Экономный профиль",
+    badge: "Экономия · слабые ПК",
+    badgeTone: "neutral",
+    audience: "Слабые ПК и ноутбуки (4–8 ГБ ОЗУ)",
+    javaTag: `Java ${javaVersion}`,
+    summary: "Стартует с меньшего -Xms без AlwaysPreTouch, чтобы экономить память для системы и фоновых программ.",
+    notes: [
+      "Подходит, если параллельно открыты браузер, Discord или запись экрана.",
+      "Работает безопасно на любой версии Java."
+    ],
+    args: [
+      `-Xms${compactXms}`,
+      `-Xmx${xmx}`,
+      "-XX:+UseG1GC",
+      "-XX:MaxGCPauseMillis=100",
+      "-XX:+DisableExplicitGC",
+      "-XX:G1ReservePercent=15"
+    ].join(" ")
+  });
+
+  // 3. Aikar's Flags (fine-tuned G1GC for mid/high PCs)
   profiles.push({
     id: "aikar-g1gc",
     name: "Aikar's Flags (G1GC)",
-    badge: "Тонкая настройка",
+    badge: "Тонкая настройка · средние и мощные",
     badgeTone: "secondary",
+    audience: "Средние и мощные ПК (8–32 ГБ ОЗУ)",
     javaTag: `Java ${javaVersion}`,
     summary: isLargeHeap
       ? "Расширенная настройка G1GC для выделения от 12 ГБ памяти."
-      : "Проверенный профиль G1GC для плавного времени кадра на большинстве сборок.",
+      : "Тонкая настройка G1GC для ровного времени кадра на сборках с модами и шейдерами.",
     notes: [
       "Использует -XX:+AlwaysPreTouch, чтобы заранее зарезервировать всю кучу.",
       "Хорошо работает на Adoptium Temurin, Azul Zulu и GraalVM."
@@ -259,13 +285,39 @@ export function buildJvmProfiles(calc, javaVersionOverride = null) {
     ].join(" ")
   });
 
-  // 3. ZGC tailored to exact Java version (JEP 490 removed -XX:+ZGenerational in Java 24/25)
+  // 4. Shenandoah GC for Java 17, 21, and 25
+  if (javaVersion >= 17) {
+    profiles.push({
+      id: "shenandoah",
+      name: "Shenandoah GC",
+      badge: "Средние и мощные · плавность",
+      badgeTone: "secondary",
+      audience: "Средние и мощные ПК (12+ ГБ ОЗУ)",
+      javaTag: `Java ${javaVersion}`,
+      summary: "Сглаживает микропаузы при генерации новых чанков, шейдерах и высокой прорисовке.",
+      notes: [
+        "Есть не во всех сборках Java (присутствует в Adoptium Temurin, Liberica, Zulu).",
+        "Хорошая альтернатива Aikar и ZGC для плавного кадра."
+      ],
+      args: [
+        `-Xms${xms}`,
+        `-Xmx${xmx}`,
+        "-XX:+UseShenandoahGC",
+        "-XX:ShenandoahGCHeuristics=adaptive",
+        "-XX:+DisableExplicitGC",
+        "-XX:+AlwaysPreTouch"
+      ].join(" ")
+    });
+  }
+
+  // 5. ZGC tailored to exact Java version (JEP 490 removed -XX:+ZGenerational in Java 24/25)
   if (javaVersion >= 25) {
     profiles.push({
       id: "zgc-modern",
       name: "ZGC (Java 24 / 25+)",
-      badge: "Низкие паузы",
+      badge: "Мощные ПК · минимум пауз",
       badgeTone: "tertiary",
+      audience: "Мощные ПК (16–64 ГБ ОЗУ)",
       javaTag: `Java ${javaVersion}`,
       summary: "Современный поколенческий ZGC без устаревшего флага -XX:+ZGenerational.",
       notes: [
@@ -284,8 +336,9 @@ export function buildJvmProfiles(calc, javaVersionOverride = null) {
     profiles.push({
       id: "zgc-gen",
       name: "Generational ZGC (Java 21)",
-      badge: calc.activeRamGb >= 6 ? "Отлично для 6+ ГБ" : "Низкие паузы",
+      badge: "Мощные ПК · минимум пауз",
       badgeTone: "tertiary",
+      audience: "Мощные ПК (16–64 ГБ ОЗУ)",
       javaTag: "Java 21",
       summary: "Поколенческий ZGC для Java 21–22 (если используете Java 24/25, выберите её выше).",
       notes: [
@@ -304,39 +357,16 @@ export function buildJvmProfiles(calc, javaVersionOverride = null) {
     });
   }
 
-  // 4. Shenandoah GC for Java 17, 21, and 25
-  if (javaVersion >= 17) {
-    profiles.push({
-      id: "shenandoah",
-      name: "Shenandoah GC",
-      badge: "Низкие паузы",
-      badgeTone: "secondary",
-      javaTag: `Java ${javaVersion}`,
-      summary: "Альтернатива ZGC для сглаживания задержек при генерации новых чанков.",
-      notes: [
-        "Есть не во всех сборках Java (присутствует в Adoptium Temurin, Liberica, Zulu).",
-        "Подходит для высокой дальности прорисовки и шейдеров."
-      ],
-      args: [
-        `-Xms${xms}`,
-        `-Xmx${xmx}`,
-        "-XX:+UseShenandoahGC",
-        "-XX:ShenandoahGCHeuristics=adaptive",
-        "-XX:+DisableExplicitGC",
-        "-XX:+AlwaysPreTouch"
-      ].join(" ")
-    });
-  }
-
-  // 5. Legacy CMS strictly for Java 8
+  // 6. Legacy CMS strictly for Java 8
   if (javaVersion === 8) {
     profiles.push({
       id: "legacy-cms",
       name: "Классический CMS (Java 8)",
-      badge: "Только Java 8",
+      badge: "Старые версии · экономия",
       badgeTone: "tertiary",
+      audience: "Слабые и средние ПК (4–8 ГБ ОЗУ, 1.7.10–1.12.2)",
       javaTag: "Java 8",
-      summary: "Старый, но лёгкий профиль специально для версий 1.7.10–1.12.2 на Forge.",
+      summary: "Лёгкий профиль специально для старой Java 8 и Forge 1.7.10–1.12.2.",
       notes: [
         "Не запускается на Java 17, 21 и 25 (CMS полностью удалён).",
         "Подходит для систем с 4–8 ГБ оперативной памяти."
@@ -352,29 +382,6 @@ export function buildJvmProfiles(calc, javaVersionOverride = null) {
       ].join(" ")
     });
   }
-
-  // 6. Lightweight / Memory-saving profile
-  const compactXms = toJvmMemFlag(Math.max(1, roundToCleanGb(calc.activeRamGb * 512)));
-  profiles.push({
-    id: "compact-low-ram",
-    name: "Экономный профиль",
-    badge: calc.totalRamGb <= 8 || calc.activeRamGb <= 4 ? "Для слабых ПК" : "Резервный",
-    badgeTone: "neutral",
-    javaTag: `Java ${javaVersion}`,
-    summary: "Стартует с меньшего -Xms без AlwaysPreTouch, чтобы не забирать всю RAM сразу.",
-    notes: [
-      "Удобен, если параллельно открыты браузер, Discord или запись экрана.",
-      "Работает безопасно на любой версии Java."
-    ],
-    args: [
-      `-Xms${compactXms}`,
-      `-Xmx${xmx}`,
-      "-XX:+UseG1GC",
-      "-XX:MaxGCPauseMillis=100",
-      "-XX:+DisableExplicitGC",
-      "-XX:G1ReservePercent=15"
-    ].join(" ")
-  });
 
   return profiles;
 }
