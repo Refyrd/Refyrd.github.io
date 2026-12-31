@@ -777,6 +777,27 @@ select:disabled {
   color: var(--md-sys-color-on-surface-variant);
 }
 
+.mod-subgroup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mod-subgroup + .mod-subgroup {
+  margin-top: 6px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--md-sys-color-outline-variant);
+}
+
+.mod-subgroup__label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
 /* Mod Catalog Toolbar & Cards */
 .mods-toolbar {
   display: flex;

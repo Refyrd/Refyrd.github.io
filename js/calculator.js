@@ -108,15 +108,15 @@ export function calculateRamRecommendation({
   const { compatible, incompatible } = getSelectedModsDetails(selectedModIds, versionId, loaderId, modsList);
 
   const modsWeightMb = compatible.reduce((sum, mod) => sum + mod.ramImpactMb, 0);
-  // Keep optimization savings realistic so a 16-32 GB PC never gets told to allocate 2-3 GB.
-  const clampedModsImpactMb = Math.max(-200, modsWeightMb);
+  // Keep optimization savings realistic so a 16-32 GB PC still gets healthy headroom.
+  const clampedModsImpactMb = Math.max(-250, modsWeightMb);
 
   const addonsMb =
     (shadersEnabled ? 1536 : 0) +
     (hdTexturesEnabled ? 1024 : 0) +
     (localServerEnabled ? 1536 : 0);
 
-  // Give 32+ GB systems extra headroom so chunk-cache mods like Bobby scale -Xmx realistically.
+  // Give 32+ GB systems moderate headroom for smooth GC without bloating RAM numbers.
   const headroomMb = totalRamGb >= 32 ? 1024 : 0;
   const rawIdealMb = Math.max(2048, version.baseRamMb + loader.overheadMb + clampedModsImpactMb + addonsMb + headroomMb);
   const comfortFloorGb = getComfortFloorGb(totalRamGb);
@@ -126,8 +126,8 @@ export function calculateRamRecommendation({
   const safeMaxGb = Math.max(1.5, Math.floor((totalRamGb - reserveGb) * 2) / 2);
 
   // Client G1GC soft ceiling prevents long GC pauses on excessive heaps.
-  const hasHighRamMod = compatible.some((m) => m.ramImpactMb >= 500);
-  const isHeavyPack = hasHighRamMod || compatible.length >= 12 || rawIdealMb >= 6500;
+  const hasHighRamAddon = shadersEnabled || hdTexturesEnabled || localServerEnabled || compatible.some((m) => m.ramImpactMb >= 380);
+  const isHeavyPack = hasHighRamAddon || compatible.length >= 16 || rawIdealMb >= 6500;
   const gcCeilingGb = isHeavyPack ? 12 : 10;
 
   let recommendedGb = Math.min(idealGb, safeMaxGb, gcCeilingGb);
@@ -147,7 +147,7 @@ export function calculateRamRecommendation({
   } else if (idealGb > safeMaxGb + 0.5) {
     status = "warning";
     statusTitle = "Нехватка системной RAM";
-    statusMessage = `Под выбранную сборку желательно около ${formatGb(idealGb)}, но на ${totalRamGb} ГБ безопасно выделить до ${formatGb(safeMaxGb)}. Уберите прожорливые моды (например, Bobby или шейдеры).`;
+    statusMessage = `Под выбранную сборку желательно около ${formatGb(idealGb)}, но на ${totalRamGb} ГБ безопасно выделить до ${formatGb(safeMaxGb)}. Уменьшите число тяжёлых дополнений (например, шейдеры или HD-текстуры).`;
   } else if (idealGb > gcCeilingGb && recommendedGb === gcCeilingGb && manualRamGb === null) {
     status = "info";
     statusTitle = "Применён потолок для плавного GC";
@@ -327,7 +327,7 @@ export function buildJvmProfiles(calc, javaVersionOverride = null) {
       summary: "Современный поколенческий ZGC без устаревшего флага -XX:+ZGenerational.",
       notes: [
         "Начиная с Java 24 и 25 поколенческий режим включён всегда, флаг -XX:+ZGenerational удалён.",
-        "Хорош для 6+ ГБ RAM и плавной игры с шейдерами или Bobby."
+        "Хорош для 6+ ГБ RAM и плавной игры с шейдерами и высокой прорисовкой."
       ],
       args: [
         `-Xms${xms}`,

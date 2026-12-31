@@ -443,44 +443,80 @@ export function renderModsView(state, calc, runtime) {
     `
     : "";
 
+  const renderModCard = (mod) => {
+    const selected = state.selectedModIds.includes(mod.id);
+    const compatible = isModCompatible(mod, state.versionId, state.loaderId);
+    const ramInfo = formatFriendlyRamImpact(mod.ramImpactMb);
+    const tierBadge =
+      mod.tier === "recommended"
+        ? `<span class="md-badge md-badge--primary">Рекомендуется</span>`
+        : mod.tier === "optional"
+          ? `<span class="md-badge md-badge--outline">Опционально</span>`
+          : "";
+    return `
+      <button
+        type="button"
+        class="mod-card md-state ${selected ? "mod-card--selected" : ""} ${compatible ? "" : "mod-card--incompatible"}"
+        data-toggle-mod="${mod.id}"
+        aria-pressed="${selected}"
+      >
+        <div>
+          <div class="mod-card__top">
+            <div class="mod-card__head">
+              <span class="mod-card__icon">${renderModIcon(mod)}</span>
+              <div style="min-width: 0;">
+                <h3 class="mod-card__title">${escapeHtml(mod.name)}</h3>
+                <span class="md-body-small" style="color: var(--md-sys-color-on-surface-variant);">${escapeHtml(mod.side)}</span>
+              </div>
+            </div>
+            <span class="mod-card__check" aria-hidden="true">${icon("check", "md-icon--sm")}</span>
+          </div>
+          <p class="mod-card__desc">${escapeHtml(mod.summary)}</p>
+        </div>
+        <div class="mod-card__meta">
+          ${tierBadge}
+          <span class="md-badge md-badge--${ramInfo.tone}">${escapeHtml(ramInfo.label)}</span>
+          ${compatible ? "" : `<span class="md-badge md-badge--error">Не подходит под ${escapeHtml(state.versionId)} / ${escapeHtml(calc.loader.name)}</span>`}
+        </div>
+      </button>
+    `;
+  };
+
   const groupsHtml = MOD_CATEGORIES.filter((cat) => visibleCategoryIds.includes(cat.id))
     .map((cat) => {
       const items = filteredMods.filter((m) => m.category === cat.id);
       if (items.length === 0) return "";
       const selectedInGroup = items.filter((m) => state.selectedModIds.includes(m.id)).length;
-      const cards = items
-        .map((mod) => {
-          const selected = state.selectedModIds.includes(mod.id);
-          const compatible = isModCompatible(mod, state.versionId, state.loaderId);
-          const ramInfo = formatFriendlyRamImpact(mod.ramImpactMb);
-          return `
-            <button
-              type="button"
-              class="mod-card md-state ${selected ? "mod-card--selected" : ""} ${compatible ? "" : "mod-card--incompatible"}"
-              data-toggle-mod="${mod.id}"
-              aria-pressed="${selected}"
-            >
-              <div>
-                <div class="mod-card__top">
-                  <div class="mod-card__head">
-                    <span class="mod-card__icon">${renderModIcon(mod)}</span>
-                    <div style="min-width: 0;">
-                      <h3 class="mod-card__title">${escapeHtml(mod.name)}</h3>
-                      <span class="md-body-small" style="color: var(--md-sys-color-on-surface-variant);">${escapeHtml(mod.side)}</span>
-                    </div>
-                  </div>
-                  <span class="mod-card__check" aria-hidden="true">${icon("check", "md-icon--sm")}</span>
+
+      let bodyHtml = "";
+      if (cat.id === "optimization") {
+        const recItems = items.filter((m) => m.tier === "recommended");
+        const optItems = items.filter((m) => m.tier !== "recommended");
+        bodyHtml = [
+          recItems.length
+            ? `<div class="mod-subgroup">
+                <div class="mod-subgroup__label">
+                  <span>Рекомендуемые</span>
+                  <span class="md-badge md-badge--primary">${recItems.length}</span>
                 </div>
-                <p class="mod-card__desc">${escapeHtml(mod.summary)}</p>
-              </div>
-              <div class="mod-card__meta">
-                <span class="md-badge md-badge--${ramInfo.tone}">${escapeHtml(ramInfo.label)}</span>
-                ${compatible ? "" : `<span class="md-badge md-badge--error">Не подходит под ${escapeHtml(state.versionId)} / ${escapeHtml(calc.loader.name)}</span>`}
-              </div>
-            </button>
-          `;
-        })
-        .join("");
+                <div class="mod-grid">${recItems.map(renderModCard).join("")}</div>
+              </div>`
+            : "",
+          optItems.length
+            ? `<div class="mod-subgroup">
+                <div class="mod-subgroup__label">
+                  <span>Опциональные (по желанию)</span>
+                  <span class="md-badge md-badge--neutral">${optItems.length}</span>
+                </div>
+                <div class="mod-grid">${optItems.map(renderModCard).join("")}</div>
+              </div>`
+            : ""
+        ]
+          .filter(Boolean)
+          .join("");
+      } else {
+        bodyHtml = `<div class="mod-grid">${items.map(renderModCard).join("")}</div>`;
+      }
 
       return `
         <section class="mod-group" aria-labelledby="mod-group-${cat.id}">
@@ -494,7 +530,7 @@ export function renderModsView(state, calc, runtime) {
             </div>
             <span class="md-badge md-badge--secondary">${selectedInGroup} / ${items.length}</span>
           </div>
-          <div class="mod-grid">${cards}</div>
+          ${bodyHtml}
         </section>
       `;
     })

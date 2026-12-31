@@ -11,8 +11,6 @@ const BLOCKED_SLUGS = new Set([
   "inventory-profiles-next",
   "inventory-sorter",
   "xaeros-minimap",
-  "xaeros-world-map",
-  "journeymap",
   "jade",
   "wthit",
   "xray-ultimate",
