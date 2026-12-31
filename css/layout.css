@@ -736,6 +736,17 @@ body {
   }
 }
 
+@media (max-width: 560px) {
+  .topbar-copy-btn {
+    width: 38px;
+    padding: 0;
+  }
+
+  .topbar-copy-btn__label {
+    display: none;
+  }
+}
+
 @media (min-width: 721px) {
   .top-app-bar__logo {
     display: none;
