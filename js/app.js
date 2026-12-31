@@ -225,6 +225,7 @@ function getComputed() {
     versionId: state.versionId,
     loaderId: state.loaderId,
     selectedModIds: state.selectedModIds,
+    selectedResourcePackCount: state.selectedResourcePackIds.length,
     totalRamGb: state.totalRamGb,
     shadersEnabled: state.shadersEnabled,
     hdTexturesEnabled: state.hdTexturesEnabled,

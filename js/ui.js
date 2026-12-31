@@ -884,7 +884,7 @@ export function renderMemoryView(state, calc) {
           <label class="md-switch-row">
             <span class="md-switch-row__meta">
               <span class="md-title-small">Шейдеры</span>
-              <span class="md-body-small" style="color: var(--md-sys-color-on-surface-variant);">Нужно ещё ~1,5 ГБ</span>
+              <span class="md-body-small" style="color: var(--md-sys-color-on-surface-variant);">Нужно ещё ~0,9 ГБ (основная часть в видеопамяти)</span>
             </span>
             <span class="md-switch">
               <input type="checkbox" id="switch-shaders" ${state.shadersEnabled ? "checked" : ""} />
@@ -895,7 +895,7 @@ export function renderMemoryView(state, calc) {
           <label class="md-switch-row">
             <span class="md-switch-row__meta">
               <span class="md-title-small">Текстуры HD</span>
-              <span class="md-body-small" style="color: var(--md-sys-color-on-surface-variant);">Нужно ещё ~1 ГБ</span>
+              <span class="md-body-small" style="color: var(--md-sys-color-on-surface-variant);">Нужно ещё ~0,75 ГБ</span>
             </span>
             <span class="md-switch">
               <input type="checkbox" id="switch-hd" ${state.hdTexturesEnabled ? "checked" : ""} />
@@ -907,7 +907,7 @@ export function renderMemoryView(state, calc) {
         <label class="md-switch-row">
           <span class="md-switch-row__meta">
             <span class="md-title-small">Открыть мир для друзей / локальный сервер</span>
-            <span class="md-body-small" style="color: var(--md-sys-color-on-surface-variant);">Нужно ещё ~1,5 ГБ для игроков</span>
+            <span class="md-body-small" style="color: var(--md-sys-color-on-surface-variant);">Нужно ещё ~1 ГБ для игроков</span>
           </span>
           <span class="md-switch">
             <input type="checkbox" id="switch-server" ${state.localServerEnabled ? "checked" : ""} />

@@ -75,26 +75,29 @@ function roundToCleanGb(mb) {
 }
 
 function getSystemReserveGb(totalGb) {
-  if (totalGb <= 4) return 1.5;
+  if (totalGb <= 4) return 2;
   if (totalGb <= 6) return 2;
-  if (totalGb <= 8) return 3;
+  if (totalGb <= 8) return 4;
   if (totalGb <= 12) return 4;
   if (totalGb <= 16) return 4;
   if (totalGb <= 32) return 6;
   return 8;
 }
 
-function getComfortFloorGb(totalGb) {
-  if (totalGb >= 32) return 6;
-  if (totalGb >= 12) return 4;
-  if (totalGb >= 8) return 3;
-  return 2;
+// Snap automatic recommendations strictly to clean 2 / 4 / 6 / 8 GB tiers.
+// 8 GB is reserved for genuinely heavy setups (many mods + shaders/HD/LAN).
+function pickRamTierGb(rawMb) {
+  if (rawMb < 2560) return 2;
+  if (rawMb < 4200) return 4;
+  if (rawMb < 6000) return 6;
+  return 8;
 }
 
 export function calculateRamRecommendation({
   versionId,
   loaderId,
   selectedModIds,
+  selectedResourcePackCount = 0,
   totalRamGb,
   shadersEnabled,
   hdTexturesEnabled,
@@ -108,54 +111,49 @@ export function calculateRamRecommendation({
   const { compatible, incompatible } = getSelectedModsDetails(selectedModIds, versionId, loaderId, modsList);
 
   const modsWeightMb = compatible.reduce((sum, mod) => sum + mod.ramImpactMb, 0);
-  // Keep optimization savings realistic so a 16-32 GB PC still gets healthy headroom.
-  const clampedModsImpactMb = Math.max(-250, modsWeightMb);
+  const clampedModsImpactMb = Math.max(-350, modsWeightMb);
 
+  // Additional heap overhead only for genuinely large mod counts.
+  const countOverheadMb =
+    compatible.length >= 45 ? 950 : compatible.length >= 35 ? 650 : compatible.length >= 25 ? 350 : 0;
+
+  const resourcePackMb = Math.min(280, selectedResourcePackCount * 35);
+
+  // Count only JVM heap overhead here; shader/framebuffers live mostly in GPU VRAM / off-heap.
   const addonsMb =
-    (shadersEnabled ? 1536 : 0) +
-    (hdTexturesEnabled ? 1024 : 0) +
-    (localServerEnabled ? 1536 : 0);
+    (shadersEnabled ? 896 : 0) +
+    (hdTexturesEnabled ? 768 : 0) +
+    (localServerEnabled ? 1024 : 0);
 
-  // Give 32+ GB systems moderate headroom for smooth GC without bloating RAM numbers.
-  const headroomMb = totalRamGb >= 32 ? 1024 : 0;
-  const rawIdealMb = Math.max(2048, version.baseRamMb + loader.overheadMb + clampedModsImpactMb + addonsMb + headroomMb);
-  const comfortFloorGb = getComfortFloorGb(totalRamGb);
-  const idealGb = Math.max(comfortFloorGb, roundToCleanGb(rawIdealMb));
+  const rawIdealMb = Math.max(1536, version.baseRamMb + loader.overheadMb + clampedModsImpactMb + countOverheadMb + resourcePackMb + addonsMb);
+  const idealGb = pickRamTierGb(rawIdealMb);
 
   const reserveGb = getSystemReserveGb(totalRamGb);
-  const safeMaxGb = Math.max(1.5, Math.floor((totalRamGb - reserveGb) * 2) / 2);
+  const safeMaxGb = totalRamGb <= 4 ? 2 : totalRamGb <= 8 ? 4 : Math.max(4, totalRamGb - reserveGb);
+  const gcCeilingGb = 8;
 
-  // Client G1GC soft ceiling prevents long GC pauses on excessive heaps.
-  const hasHighRamAddon = shadersEnabled || hdTexturesEnabled || localServerEnabled || compatible.some((m) => m.ramImpactMb >= 380);
-  const isHeavyPack = hasHighRamAddon || compatible.length >= 16 || rawIdealMb >= 6500;
-  const gcCeilingGb = isHeavyPack ? 12 : 10;
-
-  let recommendedGb = Math.min(idealGb, safeMaxGb, gcCeilingGb);
-  recommendedGb = Math.max(1.5, roundToCleanGb(recommendedGb * 1024));
+  const recommendedGb = Math.min(idealGb, safeMaxGb, gcCeilingGb);
+  const isHeavyPack = recommendedGb >= 8 || compatible.length >= 35;
 
   const activeRamGb = manualRamGb !== null ? manualRamGb : recommendedGb;
   const remainingForOsGb = Math.max(0, +(totalRamGb - activeRamGb).toFixed(1));
 
   let status = "optimal";
   let statusTitle = "Оптимальное выделение";
-  let statusMessage = "Объёма памяти хватает для самой сборки, системы и фоновых приложений.";
+  let statusMessage = "Ступени автоподбора: 2, 4, 6 или 8 ГБ. 8 ГБ нужно только для действительно тяжёлых сборок.";
 
   if (activeRamGb > totalRamGb - 1) {
     status = "error";
     statusTitle = "Опасное выделение RAM";
     statusMessage = "Для Windows и драйверов почти не остаётся памяти. Возможны зависания или вылеты системы.";
-  } else if (idealGb > safeMaxGb + 0.5) {
+  } else if (idealGb > safeMaxGb) {
     status = "warning";
-    statusTitle = "Нехватка системной RAM";
-    statusMessage = `Под выбранную сборку желательно около ${formatGb(idealGb)}, но на ${totalRamGb} ГБ безопасно выделить до ${formatGb(safeMaxGb)}. Уменьшите число тяжёлых дополнений (например, шейдеры или HD-текстуры).`;
-  } else if (idealGb > gcCeilingGb && recommendedGb === gcCeilingGb && manualRamGb === null) {
-    status = "info";
-    statusTitle = "Применён потолок для плавного GC";
-    statusMessage = `Расчётная потребность: ${formatGb(idealGb)}, но рекомендовано ${formatGb(gcCeilingGb)}, чтобы сборщик мусора Java не вызывал длинные фризы.`;
-  } else if (manualRamGb !== null && manualRamGb > gcCeilingGb + 2) {
+    statusTitle = "Ограничено объёмом ОЗУ ПК";
+    statusMessage = `Для этой конфигурации желательно ${formatGb(idealGb)}, но на ${totalRamGb} ГБ безопасно выделить ${formatGb(safeMaxGb)}, чтобы оставить память Windows.`;
+  } else if (manualRamGb !== null && manualRamGb > 10) {
     status = "warning";
-    statusTitle = "Слишком большой heap";
-    statusMessage = `Выделение ${formatGb(manualRamGb)} для клиента обычно ухудшает плавность кадров из-за пауз GC.`;
+    statusTitle = "Избыточный heap";
+    statusMessage = `Вы вручную указали ${formatGb(manualRamGb)}. Для такой сборки обычно достаточно ${formatGb(recommendedGb)} без лишних пауз GC.`;
   } else if (manualRamGb !== null && manualRamGb < idealGb - 1) {
     status = "warning";
     statusTitle = "Памяти может не хватить";
@@ -170,6 +168,7 @@ export function calculateRamRecommendation({
     incompatibleMods: incompatible,
     modsWeightMb,
     addonsMb,
+    rawIdealMb,
     idealGb,
     reserveGb,
     safeMaxGb,

@@ -60,14 +60,14 @@ export function inferJavaForMcVersion(versionId) {
 export function inferBaseRamForMcVersion(versionId) {
   const parts = String(versionId).split(".").map((n) => parseInt(n, 10) || 0);
   const [major, minor = 0] = parts;
-  if (major >= 26) return 3840;
+  if (major >= 26) return 2560;
   if (major === 1) {
-    if (minor >= 21) return 3584;
-    if (minor >= 20) return 3328;
-    if (minor >= 18) return 3072;
-    if (minor >= 16) return 2560;
+    if (minor >= 21) return 2432;
+    if (minor >= 20) return 2240;
+    if (minor >= 18) return 2048;
+    if (minor >= 16) return 1664;
   }
-  return 2048;
+  return 1408;
 }
 
 function buildPrismLoaderMap(indexJson) {
