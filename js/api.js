@@ -1,5 +1,7 @@
 // Live API sync (Modrinth, Fabric Meta, Quilt Meta, Prism Launcher Meta) and .mrpack builder.
 
+import { tr } from "./i18n.js";
+
 const MODRINTH_API = "https://api.modrinth.com/v2";
 const FABRIC_META = "https://meta.fabricmc.net/v2";
 const QUILT_META = "https://meta.quiltmc.org/v3";
@@ -312,7 +314,12 @@ export async function buildMrpackIndex({
 }) {
   const loaderVersion = await resolveLoaderVersion(versionId, loaderId, versionInfo);
   if (!loaderVersion) {
-    throw new Error(`Не удалось получить версию загрузчика ${loaderId} для Minecraft ${versionId}.`);
+    throw new Error(
+      tr(
+        `Не удалось получить версию загрузчика ${loaderId} для Minecraft ${versionId}.`,
+        `Could not resolve ${loaderId} loader version for Minecraft ${versionId}.`
+      )
+    );
   }
 
   const loadersParam = encodeURIComponent(JSON.stringify([loaderId]));
@@ -361,7 +368,7 @@ export async function buildMrpackIndex({
     for (const { item, version } of results) {
       processed += 1;
       if (typeof onProgress === "function") {
-        onProgress(`Проверка файлов: ${processed} / ${processed + queue.length}...`);
+        onProgress(tr(`Проверка файлов: ${processed} / ${processed + queue.length}...`, `Checking files: ${processed} / ${processed + queue.length}...`));
       }
       if (!version) {
         if (!item.isDep) skippedMods.push(item.name);

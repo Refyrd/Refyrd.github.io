@@ -5,6 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#1f6b3a" />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("mc_pack_builder_theme");
+        var dark = saved === "dark" || (!saved && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+      } catch (e) {}
+      try {
+        var lang = ((navigator.languages && navigator.languages[0]) || navigator.language || "en").toLowerCase();
+        document.documentElement.setAttribute("lang", lang.indexOf("ru") === 0 ? "ru" : "en");
+      } catch (e) {}
+    })();
+  </script>
   <title>MC Pack Builder: конструктор сборок Minecraft</title>
   <meta name="description" content="Пошаговый конструктор сборок Minecraft в стиле Material Design 3: синхронизация версий, ядер и модов с Modrinth, экспорт .mrpack, расчёт памяти и подбор аргументов Java." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />

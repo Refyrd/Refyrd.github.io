@@ -22,7 +22,8 @@ Russian documentation is available in [README-RU.md](README-RU.md).
 - Typography set entirely in `Google Sans` (Cyrillic and Latin).
 - Persistent draft storage in `localStorage`.
 - Export options: `.mrpack`, copy JVM flags, copy Markdown summary, or download JSON draft.
-- Material Design 3 light and dark themes with adaptive Navigation Rail (desktop) and Bottom Navigation Bar (mobile).
+- Material Design 3 light and dark themes following system `prefers-color-scheme` live (with optional manual override in the left rail).
+- Automatic `RU` / `EN` localization matching the browser/system language (`navigator.language`).
 
 ## Project Structure
 

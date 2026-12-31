@@ -20,6 +20,7 @@ import {
   buildMrpackIndex
 } from "./api.js";
 import { createZipBlob } from "./zip.js";
+import { LANG, IS_RU, tr } from "./i18n.js";
 import {
   STEPS,
   escapeHtml,
@@ -62,7 +63,10 @@ function createDefaultState() {
     visitedSteps: ["name"],
     packName: "Vanilla Clean",
     packAuthor: "",
-    packDescription: "Лёгкая сборка для оптимизации, удобства и аккуратного визуала.",
+    packDescription: tr(
+      "Лёгкая сборка для оптимизации, удобства и аккуратного визуала.",
+      "Lightweight pack focused on optimization, convenience, and subtle visuals."
+    ),
     versionId: "1.21.4",
     versionSearch: "",
     showAllVersions: false,
@@ -121,6 +125,10 @@ function saveState() {
   }
 }
 
+function getSystemTheme() {
+  return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
 function loadInitialTheme() {
   try {
     const saved = localStorage.getItem(THEME_KEY);
@@ -128,24 +136,97 @@ function loadInitialTheme() {
   } catch {
     // Ignore
   }
-  return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  return getSystemTheme();
 }
 
-function applyTheme(theme) {
+function hasManualThemeOverride() {
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    return saved === "dark" || saved === "light";
+  } catch {
+    return false;
+  }
+}
+
+function applyTheme(theme, persist = false) {
   document.documentElement.setAttribute("data-theme", theme);
   const iconHtml = icon(theme === "dark" ? "sun" : "moon");
-  const label = theme === "dark" ? "Включить светлую тему" : "Включить тёмную тему";
+  const label = theme === "dark"
+    ? tr("Включить светлую тему", "Switch to light theme")
+    : tr("Включить тёмную тему", "Switch to dark theme");
   const btn = document.getElementById("rail-theme-btn");
   if (btn) {
     btn.innerHTML = iconHtml;
     btn.setAttribute("aria-label", label);
     btn.setAttribute("title", label);
   }
-  try {
-    localStorage.setItem(THEME_KEY, theme);
-  } catch {
-    // Ignore
+  if (persist) {
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // Ignore
+    }
   }
+}
+
+function localizeStaticShell() {
+  document.documentElement.setAttribute("lang", LANG);
+  document.title = tr(
+    "MC Pack Builder: конструктор сборок Minecraft",
+    "MC Pack Builder: Minecraft Modpack Builder"
+  );
+
+  const skipLink = document.querySelector(".skip-link");
+  if (skipLink) skipLink.textContent = tr("Перейти к содержимому", "Skip to content");
+
+  const rail = document.querySelector(".nav-rail");
+  if (rail) rail.setAttribute("aria-label", tr("Этапы создания сборки", "Builder steps"));
+
+  const brandLink = document.querySelector(".top-app-bar__brand-link");
+  if (brandLink) brandLink.setAttribute("title", tr("Открыть репозиторий на GitHub", "Open repository on GitHub"));
+
+  const navLabels = {
+    name: tr("Название", "Name"),
+    platform: tr("Версия", "Version"),
+    mods: tr("Моды", "Mods"),
+    resourcepacks: tr("Паки", "Packs"),
+    shaders: tr("Шейдеры", "Shaders"),
+    memory: tr("Память", "Memory"),
+    java: tr("Итог", "Result")
+  };
+  document.querySelectorAll(".nav-item[data-nav]").forEach((btn) => {
+    const key = btn.getAttribute("data-nav");
+    const labelSpan = btn.querySelector("span:last-child");
+    if (labelSpan && navLabels[key]) labelSpan.textContent = navLabels[key];
+  });
+
+  const copyBtn = document.getElementById("topbar-copy-jvm");
+  if (copyBtn) {
+    copyBtn.setAttribute("aria-label", tr("Копировать аргументы Java", "Copy Java arguments"));
+    const lbl = copyBtn.querySelector(".topbar-copy-btn__label");
+    if (lbl) lbl.textContent = tr("Копировать JVM", "Copy JVM");
+  }
+
+  const resetBtn = document.getElementById("topbar-reset-btn");
+  if (resetBtn) {
+    const label = tr("Сбросить сборку", "Reset pack");
+    resetBtn.setAttribute("aria-label", label);
+    resetBtn.setAttribute("title", label);
+  }
+
+  const dialogTitle = document.getElementById("reset-dialog-title");
+  if (dialogTitle) dialogTitle.textContent = tr("Сбросить сборку?", "Reset modpack?");
+  const dialogDesc = document.querySelector("#reset-dialog p");
+  if (dialogDesc) {
+    dialogDesc.textContent = tr(
+      "Название, выбранные моды, версия, настройки RAM и активный профиль Java будут возвращены к значениям по умолчанию.",
+      "Name, selected items, version, RAM settings, and Java profile will be reset to defaults."
+    );
+  }
+  const cancelBtn = document.getElementById("reset-cancel-btn");
+  if (cancelBtn) cancelBtn.textContent = tr("Отмена", "Cancel");
+  const confirmBtn = document.getElementById("reset-confirm-btn");
+  if (confirmBtn) confirmBtn.textContent = tr("Сбросить", "Reset");
 }
 
 function updateSyncBadge() {
@@ -153,13 +234,13 @@ function updateSyncBadge() {
   if (!badge) return;
   if (runtime.syncState === "loading") {
     badge.className = "md-badge md-badge--tertiary top-app-bar__subtitle";
-    badge.textContent = "Синхронизация...";
+    badge.textContent = tr("Синхронизация...", "Syncing...");
   } else if (runtime.syncState === "synced") {
     badge.className = "md-badge md-badge--primary top-app-bar__subtitle";
-    badge.textContent = `Modrinth · ${runtime.versions.length} версий`;
+    badge.textContent = tr(`Modrinth · ${runtime.versions.length} версий`, `Modrinth · ${runtime.versions.length} versions`);
   } else {
     badge.className = "md-badge md-badge--warning top-app-bar__subtitle";
-    badge.textContent = "Офлайн-режим";
+    badge.textContent = tr("Офлайн-режим", "Offline mode");
   }
 }
 
@@ -170,7 +251,7 @@ let dialogTriggerEl = null;
 
 function toggleTheme() {
   currentTheme = currentTheme === "dark" ? "light" : "dark";
-  applyTheme(currentTheme);
+  applyTheme(currentTheme, true);
 }
 
 function showSnackbar(message) {
@@ -200,7 +281,7 @@ async function copyText(text, successMessage) {
     }
     showSnackbar(successMessage);
   } catch {
-    showSnackbar("Не удалось скопировать в буфер обмена");
+    showSnackbar(tr("Не удалось скопировать в буфер обмена", "Failed to copy to clipboard"));
   }
 }
 
@@ -247,37 +328,37 @@ function buildMarkdownSummary(calc, jvmProfiles) {
   const profile = jvmProfiles.find((p) => p.id === state.selectedJvmProfileId) || jvmProfiles[0];
   const lines = [
     `# ${state.packName || "Minecraft Modpack"}`,
-    state.packAuthor ? `Автор: ${state.packAuthor}` : null,
+    state.packAuthor ? `${tr("Автор", "Author")}: ${state.packAuthor}` : null,
     state.packDescription ? `\n${state.packDescription}` : null,
     "",
-    "## Конфигурация",
-    `- Версия Minecraft: ${calc.version.label}`,
-    `- Ядро: ${calc.loader.name}`,
-    `- Версия Java: Java ${activeJava}`,
-    `- ОЗУ ПК: ${state.totalRamGb} ГБ`,
-    `- Рекомендуемое выделение (-Xmx): ${formatGb(calc.activeRamGb)}`,
-    `- Шейдеры: ${state.shadersEnabled ? "Да" : "Нет"}`,
-    `- HD ресурспаки: ${state.hdTexturesEnabled ? "Да" : "Нет"}`,
-    `- Локальный сервер / LAN: ${state.localServerEnabled ? "Да" : "Нет"}`,
+    `## ${tr("Конфигурация", "Configuration")}`,
+    `- ${tr("Версия Minecraft", "Minecraft version")}: ${calc.version.label}`,
+    `- ${tr("Ядро", "Loader")}: ${calc.loader.name}`,
+    `- ${tr("Версия Java", "Java version")}: Java ${activeJava}`,
+    `- ${tr("ОЗУ ПК", "PC RAM")}: ${state.totalRamGb} ${IS_RU ? "ГБ" : "GB"}`,
+    `- ${tr("Рекомендуемое выделение (-Xmx)", "Recommended heap (-Xmx)")}: ${formatGb(calc.activeRamGb)}`,
+    `- ${tr("Шейдеры", "Shaders")}: ${state.shadersEnabled ? tr("Да", "Yes") : tr("Нет", "No")}`,
+    `- ${tr("HD ресурспаки", "HD resource packs")}: ${state.hdTexturesEnabled ? tr("Да", "Yes") : tr("Нет", "No")}`,
+    `- ${tr("Локальный сервер / LAN", "Local server / LAN")}: ${state.localServerEnabled ? tr("Да", "Yes") : tr("Нет", "No")}`,
     "",
-    `## Выбранные моды (${calc.compatibleMods.length})`,
-    ...(calc.compatibleMods.length ? calc.compatibleMods.map((m) => `- ${m.name}`) : ["- Нет выбранных модов"]),
+    `## ${tr("Выбранные моды", "Selected mods")} (${calc.compatibleMods.length})`,
+    ...(calc.compatibleMods.length ? calc.compatibleMods.map((m) => `- ${m.name}`) : [`- ${tr("Нет выбранных модов", "No mods selected")}`]),
     ...(state.selectedResourcePackIds.length
       ? [
           "",
-          `## Текстурпаки (${state.selectedResourcePackIds.length})`,
+          `## ${tr("Текстурпаки", "Resource packs")} (${state.selectedResourcePackIds.length})`,
           ...runtime.resourcePacks.filter((r) => state.selectedResourcePackIds.includes(r.id)).map((r) => `- ${r.name}`)
         ]
       : []),
     ...(state.selectedShaderIds.length
       ? [
           "",
-          `## Шейдеры (${state.selectedShaderIds.length})`,
+          `## ${tr("Шейдеры", "Shaders")} (${state.selectedShaderIds.length})`,
           ...runtime.shaders.filter((s) => state.selectedShaderIds.includes(s.id)).map((s) => `- ${s.name}`)
         ]
       : []),
     "",
-    `## Аргументы Java (${profile.name})`,
+    `## ${tr("Аргументы Java", "Java arguments")} (${profile.name})`,
     "```text",
     profile.args,
     "```"
@@ -347,14 +428,14 @@ function exportDraftJson(calc, jvmProfiles) {
 
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
   downloadBlob(blob, `${slugifyPackName(state.packName)}-draft.json`);
-  showSnackbar("JSON-черновик сохранён");
+  showSnackbar(tr("JSON-черновик сохранён", "JSON draft downloaded"));
 }
 
 async function handleDownloadMrpack() {
   if (runtime.exportBusy) return;
   const { calc } = getComputed();
   runtime.exportBusy = true;
-  runtime.exportStatus = "Получение версии ядра...";
+  runtime.exportStatus = tr("Получение версии ядра...", "Resolving loader version...");
   runtime.exportReport = null;
   render();
 
@@ -388,27 +469,40 @@ async function handleDownloadMrpack() {
     downloadBlob(zipBlob, filename);
 
     const parts = [
-      `Скачан ${filename}: файлов ${result.filesCount}`,
-      `ядро ${calc.loader.name} ${result.loaderVersion}`
+      tr(`Скачан ${filename}: файлов ${result.filesCount}`, `Downloaded ${filename}: ${result.filesCount} files`),
+      tr(`ядро ${calc.loader.name} ${result.loaderVersion}`, `${calc.loader.name} ${result.loaderVersion}`)
     ];
     if (result.addedDependencies.length) {
-      parts.push(`автоматически добавлено зависимостей: ${result.addedDependencies.length}`);
+      parts.push(
+        tr(
+          `автоматически добавлено зависимостей: ${result.addedDependencies.length}`,
+          `auto-added dependencies: ${result.addedDependencies.length}`
+        )
+      );
     }
     if (result.skippedMods.length) {
-      parts.push(`пропущено (нет файла для ${calc.version.label}): ${result.skippedMods.join(", ")}`);
+      parts.push(
+        tr(
+          `пропущено (нет файла для ${calc.version.label}): ${result.skippedMods.join(", ")}`,
+          `skipped (no file for ${calc.version.label}): ${result.skippedMods.join(", ")}`
+        )
+      );
     }
 
     runtime.exportReport = {
       tone: result.skippedMods.length ? "md-banner--warning" : "md-banner--success",
       message: `${parts.join(", ")}.`
     };
-    showSnackbar(`Файл ${filename} готов`);
+    showSnackbar(tr(`Файл ${filename} готов`, `${filename} is ready`));
   } catch (err) {
     runtime.exportReport = {
       tone: "md-banner--error",
-      message: `Не удалось собрать .mrpack: ${err?.message || "ошибка сети или API"}`
+      message: tr(
+        `Не удалось собрать .mrpack: ${err?.message || "ошибка сети или API"}`,
+        `Failed to build .mrpack: ${err?.message || "network or API error"}`
+      )
     };
-    showSnackbar("Ошибка сборки .mrpack");
+    showSnackbar(tr("Ошибка сборки .mrpack", "Failed to build .mrpack"));
   } finally {
     runtime.exportBusy = false;
     runtime.exportStatus = "";
@@ -449,7 +543,9 @@ async function runLiveSync() {
     runtime.syncError = "";
   } catch (err) {
     runtime.syncState = "error";
-    runtime.syncError = err?.name === "AbortError" ? "превышено время ожидания" : (err?.message || "ошибка сети");
+    runtime.syncError = err?.name === "AbortError"
+      ? tr("превышено время ожидания", "request timed out")
+      : (err?.message || tr("ошибка сети", "network error"));
   } finally {
     updateSyncBadge();
     render();
@@ -475,9 +571,12 @@ async function handleModrinthSearch() {
       if (hit.slug) existingSlugs.add(hit.slug);
       added += 1;
     }
-    showSnackbar(added > 0 ? `Добавлено из Modrinth: ${added}` : "Новых совместимых модов не найдено");
+    showSnackbar(added > 0 ? tr(`Добавлено из Modrinth: ${added}`, `Added from Modrinth: ${added}`) : tr("Новых совместимых модов не найдено", "No new compatible mods found"));
   } catch (err) {
-    runtime.searchError = `Не удалось выполнить поиск Modrinth: ${err?.message || "ошибка сети"}`;
+    runtime.searchError = tr(
+      `Не удалось выполнить поиск Modrinth: ${err?.message || "ошибка сети"}`,
+      `Modrinth search failed: ${err?.message || "network error"}`
+    );
   } finally {
     runtime.searchBusy = false;
     render();
@@ -512,9 +611,12 @@ async function handlePackSearch(kind) {
       if (hit.slug) existingSlugs.add(hit.slug);
       added += 1;
     }
-    showSnackbar(added > 0 ? `Добавлено из Modrinth: ${added}` : "Новых результатов не найдено");
+    showSnackbar(added > 0 ? tr(`Добавлено из Modrinth: ${added}`, `Added from Modrinth: ${added}`) : tr("Новых результатов не найдено", "No new results found"));
   } catch (err) {
-    const msg = `Не удалось выполнить поиск Modrinth: ${err?.message || "ошибка сети"}`;
+    const msg = tr(
+      `Не удалось выполнить поиск Modrinth: ${err?.message || "ошибка сети"}`,
+      `Modrinth search failed: ${err?.message || "network error"}`
+    );
     if (isRp) runtime.rpSearchError = msg;
     else runtime.shaderSearchError = msg;
   } finally {
@@ -615,7 +717,7 @@ function updateMemoryViewInPlace() {
   if (totalSlider) totalSlider.style.setProperty("--slider-fill", `${sliderFill}%`);
 
   const totalLabel = document.getElementById("mem-total-label");
-  if (totalLabel) totalLabel.textContent = `${state.totalRamGb} ГБ`;
+  if (totalLabel) totalLabel.textContent = `${state.totalRamGb} ${IS_RU ? "ГБ" : "GB"}`;
 
   document.querySelectorAll("[data-total-ram]").forEach((chip) => {
     const selected = Number(chip.getAttribute("data-total-ram")) === state.totalRamGb;
@@ -629,15 +731,15 @@ function updateMemoryViewInPlace() {
   const activeHint = document.getElementById("mem-active-hint");
   if (activeHint) {
     activeHint.textContent = state.manualRamGb !== null
-      ? "Задано вручную"
-      : `В настройках: -Xmx${Math.round(calc.activeRamGb * 1024)}M`;
+      ? tr("Задано вручную", "Set manually")
+      : `${tr("В настройках:", "Launcher flag:")} -Xmx${Math.round(calc.activeRamGb * 1024)}M`;
   }
 
   const osVal = document.getElementById("mem-os-value");
   if (osVal) osVal.textContent = formatGb(calc.remainingForOsGb);
 
   const osHint = document.getElementById("mem-os-hint");
-  if (osHint) osHint.textContent = `Нужный запас: ${formatGb(calc.reserveGb)}`;
+  if (osHint) osHint.textContent = `${tr("Нужный запас:", "Target reserve:")} ${formatGb(calc.reserveGb)}`;
 
   const mcPct = Math.min(100, (calc.activeRamGb / state.totalRamGb) * 100);
   const reserveTargetPct = Math.min(100 - mcPct, (calc.reserveGb / state.totalRamGb) * 100);
@@ -645,7 +747,7 @@ function updateMemoryViewInPlace() {
   const isOverBudget = calc.activeRamGb > state.totalRamGb - 1;
 
   const bar = document.getElementById("mem-bar");
-  if (bar) bar.setAttribute("aria-label", `Распределение ${state.totalRamGb} ГБ оперативной памяти`);
+  if (bar) bar.setAttribute("aria-label", tr(`Распределение ${state.totalRamGb} ГБ оперативной памяти`, `Allocation of ${state.totalRamGb} GB memory`));
 
   const barMc = document.getElementById("mem-bar-mc");
   if (barMc) {
@@ -662,14 +764,14 @@ function updateMemoryViewInPlace() {
   const legendMc = document.getElementById("mem-legend-mc");
   if (legendMc) legendMc.textContent = `Minecraft: ${formatGb(calc.activeRamGb)}`;
   const legendOs = document.getElementById("mem-legend-os");
-  if (legendOs) legendOs.textContent = `Запас Windows: ${formatGb(calc.reserveGb)}`;
+  if (legendOs) legendOs.textContent = `${tr("Запас ОС:", "OS reserve:")} ${formatGb(calc.reserveGb)}`;
 
   const autoSlot = document.getElementById("mem-auto-slot");
   if (autoSlot) {
     autoSlot.innerHTML =
       state.manualRamGb !== null
-        ? `<button type="button" class="md-btn md-btn--text md-btn--sm md-state" id="btn-reset-manual-ram">Вернуть авто (${formatGb(calc.recommendedGb)})</button>`
-        : `<span class="md-badge md-badge--primary">Подобрано автоматически</span>`;
+        ? `<button type="button" class="md-btn md-btn--text md-btn--sm md-state" id="btn-reset-manual-ram">${tr(`Вернуть авто (${formatGb(calc.recommendedGb)})`, `Reset to auto (${formatGb(calc.recommendedGb)})`)}</button>`
+        : `<span class="md-badge md-badge--primary">${tr("Подобрано автоматически", "Auto-selected")}</span>`;
   }
 
   const banner = document.getElementById("mem-status-banner");
@@ -736,9 +838,9 @@ function handleAction(action) {
   const { calc, jvmProfiles } = getComputed();
   if (action === "copy-active-jvm") {
     const profile = jvmProfiles.find((p) => p.id === state.selectedJvmProfileId) || jvmProfiles[0];
-    copyText(profile.args, `Скопированы аргументы: ${profile.name}`);
+    copyText(profile.args, tr(`Скопированы аргументы: ${profile.name}`, `Copied flags: ${profile.name}`));
   } else if (action === "copy-markdown") {
-    copyText(buildMarkdownSummary(calc, jvmProfiles), "Сводка Markdown скопирована");
+    copyText(buildMarkdownSummary(calc, jvmProfiles), tr("Сводка Markdown скопирована", "Markdown summary copied"));
   } else if (action === "export-json") {
     exportDraftJson(calc, jvmProfiles);
   } else if (action === "download-mrpack") {
@@ -871,7 +973,7 @@ function bindEvents() {
       const { jvmProfiles } = getComputed();
       const profile = jvmProfiles.find((p) => p.id === id);
       if (profile) {
-        copyText(profile.args, `Скопированы аргументы: ${profile.name}`);
+        copyText(profile.args, tr(`Скопированы аргументы: ${profile.name}`, `Copied flags: ${profile.name}`));
       }
       render();
       return;
@@ -927,7 +1029,7 @@ function bindEvents() {
       state.selectedResourcePackIds = [];
       runtime.exportReport = null;
       render();
-      showSnackbar("Список текстурпаков очищен");
+      showSnackbar(tr("Список текстурпаков очищен", "Resource packs cleared"));
       return;
     }
 
@@ -936,21 +1038,21 @@ function bindEvents() {
       state.shadersEnabled = false;
       runtime.exportReport = null;
       render();
-      showSnackbar("Список шейдеров очищен");
+      showSnackbar(tr("Список шейдеров очищен", "Shaders cleared"));
       return;
     }
 
     if (event.target.closest("#btn-add-emf-etf")) {
       state.selectedModIds = [...new Set([...state.selectedModIds, "stub-emf", "stub-etf"])];
       render();
-      showSnackbar("Добавлены EMF и ETF для Fresh Animations");
+      showSnackbar(tr("Добавлены EMF и ETF для Fresh Animations", "Added EMF and ETF for Fresh Animations"));
       return;
     }
 
     if (event.target.closest("#btn-add-iris")) {
       state.selectedModIds = [...new Set([...state.selectedModIds, "stub-iris"])];
       render();
-      showSnackbar("Добавлен мод Iris Shaders");
+      showSnackbar(tr("Добавлен мод Iris Shaders", "Added Iris Shaders"));
       return;
     }
 
@@ -982,8 +1084,8 @@ function bindEvents() {
       render();
       showSnackbar(
         state.loaderId === "fabric"
-          ? "Список очищен. Fabric API оставлен, он обязателен"
-          : "Список выбранных модов очищен"
+          ? tr("Список очищен. Fabric API оставлен, он обязателен", "Cleared. Fabric API kept because it is required")
+          : tr("Список выбранных модов очищен", "Selected mods cleared")
       );
       return;
     }
@@ -997,14 +1099,14 @@ function bindEvents() {
       state.selectedModIds = [...new Set([...state.selectedModIds, ...compatibleAdditions])];
       runtime.exportReport = null;
       render();
-      showSnackbar("Добавлены базовые моды оптимизации и удобства");
+      showSnackbar(tr("Добавлены базовые моды оптимизации и удобства", "Added essential optimization and QoL mods"));
       return;
     }
 
     if (event.target.closest("#btn-reset-manual-ram")) {
       state.manualRamGb = null;
       render();
-      showSnackbar("Включён автоподбор памяти");
+      showSnackbar(tr("Включён автоподбор памяти", "Auto RAM selection enabled"));
       return;
     }
   });
@@ -1104,7 +1206,7 @@ function bindEvents() {
     runtime.exportReport = null;
     closeResetDialog();
     render();
-    showSnackbar("Сборка сброшена к настройкам по умолчанию");
+    showSnackbar(tr("Сборка сброшена к настройкам по умолчанию", "Modpack reset to defaults"));
   });
   document.getElementById("reset-dialog").addEventListener("click", (event) => {
     if (event.target.id === "reset-dialog") closeResetDialog();
@@ -1124,10 +1226,24 @@ function bindEvents() {
     },
     { passive: true }
   );
+
+  // Follow OS theme changes live when user has not overridden the theme manually
+  if (window.matchMedia) {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onSchemeChange = (e) => {
+      if (!hasManualThemeOverride()) {
+        currentTheme = e.matches ? "dark" : "light";
+        applyTheme(currentTheme, false);
+      }
+    };
+    if (typeof mq.addEventListener === "function") mq.addEventListener("change", onSchemeChange);
+    else if (typeof mq.addListener === "function") mq.addListener(onSchemeChange);
+  }
 }
 
 hydrateStaticIcons();
-applyTheme(currentTheme);
+localizeStaticShell();
+applyTheme(currentTheme, false);
 bindEvents();
 render();
 runLiveSync();
