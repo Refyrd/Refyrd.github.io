@@ -196,7 +196,7 @@ function localizeStaticShell() {
   };
   document.querySelectorAll(".nav-item[data-nav]").forEach((btn) => {
     const key = btn.getAttribute("data-nav");
-    const labelSpan = btn.querySelector("span:last-child");
+    const labelSpan = btn.querySelector(":scope > span:last-child");
     if (labelSpan && navLabels[key]) labelSpan.textContent = navLabels[key];
   });
 
