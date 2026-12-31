@@ -1,0 +1,13 @@
+# Agent workspace configuration
+.agents/
+
+# Windows & OS metadata
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Editor settings
+.vscode/
+.idea/
+*.swp
+*.swo
