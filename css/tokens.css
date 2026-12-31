@@ -1,0 +1,236 @@
+/* Material Design 3 Design Tokens
+ * Seed color: #246B38 (Emerald green)
+ * Follows https://m3.material.io/ tonal palette, typescale, shape, elevation, and motion specs.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Color Roles — Light Scheme */
+  --md-sys-color-primary: #1f6b3a;
+  --md-sys-color-on-primary: #ffffff;
+  --md-sys-color-primary-container: #a6f4b7;
+  --md-sys-color-on-primary-container: #00210c;
+
+  --md-sys-color-secondary: #4f6353;
+  --md-sys-color-on-secondary: #ffffff;
+  --md-sys-color-secondary-container: #d1e8d3;
+  --md-sys-color-on-secondary-container: #0c1f12;
+
+  --md-sys-color-tertiary: #3a6470;
+  --md-sys-color-on-tertiary: #ffffff;
+  --md-sys-color-tertiary-container: #beeaf7;
+  --md-sys-color-on-tertiary-container: #001f27;
+
+  --md-sys-color-error: #ba1a1a;
+  --md-sys-color-on-error: #ffffff;
+  --md-sys-color-error-container: #ffdad6;
+  --md-sys-color-on-error-container: #410002;
+
+  /* Semantic extension for M3 tonal warnings */
+  --md-ext-color-warning: #7b5800;
+  --md-ext-color-on-warning: #ffffff;
+  --md-ext-color-warning-container: #ffdea2;
+  --md-ext-color-on-warning-container: #271900;
+
+  --md-sys-color-surface: #f6fbf3;
+  --md-sys-color-on-surface: #181d18;
+  --md-sys-color-on-surface-variant: #414941;
+
+  --md-sys-color-surface-container-lowest: #ffffff;
+  --md-sys-color-surface-container-low: #f0f5ec;
+  --md-sys-color-surface-container: #eaefe7;
+  --md-sys-color-surface-container-high: #e4eae1;
+  --md-sys-color-surface-container-highest: #dfe4dc;
+
+  --md-sys-color-outline: #717970;
+  --md-sys-color-outline-variant: #c1c9be;
+
+  --md-sys-color-inverse-surface: #2d322d;
+  --md-sys-color-inverse-on-surface: #edf2ea;
+  --md-sys-color-inverse-primary: #8bd79d;
+
+  --md-sys-color-scrim: rgba(0, 0, 0, 0.36);
+
+  /* State Layer Opacities (M3 spec) */
+  --md-sys-state-hover-opacity: 0.08;
+  --md-sys-state-focus-opacity: 0.12;
+  --md-sys-state-pressed-opacity: 0.12;
+  --md-sys-state-disabled-content-opacity: 0.38;
+  --md-sys-state-disabled-container-opacity: 0.12;
+
+  /* Elevation Shadows (subtle, paired with tonal surfaces) */
+  --md-sys-elevation-level0: none;
+  --md-sys-elevation-level1: 0 1px 2px rgba(0, 0, 0, 0.12), 0 1px 3px 1px rgba(0, 0, 0, 0.06);
+  --md-sys-elevation-level2: 0 1px 2px rgba(0, 0, 0, 0.14), 0 2px 6px 2px rgba(0, 0, 0, 0.07);
+  --md-sys-elevation-level3: 0 4px 8px 3px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.16);
+
+  /* Shape Corner Tokens */
+  --md-sys-shape-corner-extra-small: 4px;
+  --md-sys-shape-corner-small: 8px;
+  --md-sys-shape-corner-medium: 12px;
+  --md-sys-shape-corner-large: 16px;
+  --md-sys-shape-corner-extra-large: 28px;
+  --md-sys-shape-corner-full: 9999px;
+
+  /* Typography Families */
+  --md-ref-typeface-plain: "Roboto", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --md-ref-typeface-brand: "Roboto Flex", "Roboto", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --md-ref-typeface-mono: "JetBrains Mono", "Cascadia Code", "Consolas", ui-monospace, monospace;
+
+  /* Motion Tokens (M3 easing & duration) */
+  --md-sys-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --md-sys-motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --md-sys-motion-easing-decelerate: cubic-bezier(0, 0, 0, 1);
+  --md-sys-motion-duration-short: 150ms;
+  --md-sys-motion-duration-medium: 250ms;
+  --md-sys-motion-duration-long: 350ms;
+
+  /* Layout Dimensions */
+  --app-topbar-height: 64px;
+  --app-rail-width: 84px;
+  --app-sheet-width: 348px;
+  --app-bottom-nav-height: 76px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Color Roles — Dark Scheme */
+  --md-sys-color-primary: #8bd79d;
+  --md-sys-color-on-primary: #00391a;
+  --md-sys-color-primary-container: #005228;
+  --md-sys-color-on-primary-container: #a6f4b7;
+
+  --md-sys-color-secondary: #b6ccb8;
+  --md-sys-color-on-secondary: #213526;
+  --md-sys-color-secondary-container: #374b3c;
+  --md-sys-color-on-secondary-container: #d1e8d3;
+
+  --md-sys-color-tertiary: #a2ceda;
+  --md-sys-color-on-tertiary: #023640;
+  --md-sys-color-tertiary-container: #204d57;
+  --md-sys-color-on-tertiary-container: #beeaf7;
+
+  --md-sys-color-error: #ffb4ab;
+  --md-sys-color-on-error: #690005;
+  --md-sys-color-error-container: #93000a;
+  --md-sys-color-on-error-container: #ffdad6;
+
+  --md-ext-color-warning: #f5bf42;
+  --md-ext-color-on-warning: #412d00;
+  --md-ext-color-warning-container: #5d4200;
+  --md-ext-color-on-warning-container: #ffdea2;
+
+  --md-sys-color-surface: #101510;
+  --md-sys-color-on-surface: #dfe4dc;
+  --md-sys-color-on-surface-variant: #c1c9be;
+
+  --md-sys-color-surface-container-lowest: #0b0f0b;
+  --md-sys-color-surface-container-low: #181d18;
+  --md-sys-color-surface-container: #1c211c;
+  --md-sys-color-surface-container-high: #262b26;
+  --md-sys-color-surface-container-highest: #313630;
+
+  --md-sys-color-outline: #8b9389;
+  --md-sys-color-outline-variant: #414941;
+
+  --md-sys-color-inverse-surface: #dfe4dc;
+  --md-sys-color-inverse-on-surface: #2d322d;
+  --md-sys-color-inverse-primary: #1f6b3a;
+
+  --md-sys-color-scrim: rgba(0, 0, 0, 0.56);
+
+  --md-sys-elevation-level1: 0 1px 3px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.28);
+  --md-sys-elevation-level2: 0 2px 6px rgba(0, 0, 0, 0.38), 0 1px 3px rgba(0, 0, 0, 0.28);
+  --md-sys-elevation-level3: 0 6px 14px rgba(0, 0, 0, 0.42), 0 2px 4px rgba(0, 0, 0, 0.32);
+}
+
+/* M3 Type Scale Utility Classes */
+.md-headline-medium {
+  font-family: var(--md-ref-typeface-brand);
+  font-size: 1.75rem;
+  font-weight: 500;
+  line-height: 2.25rem;
+  letter-spacing: -0.01em;
+}
+
+.md-headline-small {
+  font-family: var(--md-ref-typeface-brand);
+  font-size: 1.5rem;
+  font-weight: 500;
+  line-height: 2rem;
+  letter-spacing: 0;
+}
+
+.md-title-large {
+  font-family: var(--md-ref-typeface-brand);
+  font-size: 1.375rem;
+  font-weight: 500;
+  line-height: 1.75rem;
+  letter-spacing: 0;
+}
+
+.md-title-medium {
+  font-family: var(--md-ref-typeface-plain);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.5rem;
+  letter-spacing: 0.009em;
+}
+
+.md-title-small {
+  font-family: var(--md-ref-typeface-plain);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  letter-spacing: 0.007em;
+}
+
+.md-body-large {
+  font-family: var(--md-ref-typeface-plain);
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.5rem;
+  letter-spacing: 0.015em;
+}
+
+.md-body-medium {
+  font-family: var(--md-ref-typeface-plain);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.25rem;
+  letter-spacing: 0.018em;
+}
+
+.md-body-small {
+  font-family: var(--md-ref-typeface-plain);
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1rem;
+  letter-spacing: 0.025em;
+}
+
+.md-label-large {
+  font-family: var(--md-ref-typeface-plain);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  letter-spacing: 0.007em;
+}
+
+.md-label-medium {
+  font-family: var(--md-ref-typeface-plain);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1rem;
+  letter-spacing: 0.035em;
+}
+
+.md-label-small {
+  font-family: var(--md-ref-typeface-plain);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1rem;
+  letter-spacing: 0.045em;
+}
