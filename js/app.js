@@ -21,9 +21,10 @@ import {
   renderSummarySheet
 } from "./ui.js";
 
-const STORAGE_KEY = "mc_pack_builder_v2";
+const STORAGE_KEY = "mc_pack_builder_v3";
 const THEME_KEY = "mc_pack_builder_theme";
 const VALID_VIEWS = new Set(STEPS.map((s) => s.id));
+const VALID_CATEGORIES = new Set(["optimization", "qol", "visual"]);
 
 const LEGACY_VIEW_MAP = {
   general: "name",
@@ -35,19 +36,19 @@ function createDefaultState() {
   return {
     activeView: "name",
     visitedSteps: ["name"],
-    packName: "Vanilla Plus",
+    packName: "Vanilla Clean",
     packAuthor: "",
-    packDescription: "Лёгкая сборка с оптимизацией, удобством и аккуратным интерфейсом.",
+    packDescription: "Лёгкая сборка для оптимизации, удобства и аккуратного визуала.",
     versionId: "1.21.1",
     loaderId: "fabric",
     activePresetId: "vanilla-plus",
     selectedModIds: [...PRESETS[1].mods],
-    modCategory: "all",
+    modCategories: [],
     modSearch: "",
     onlyCompatible: true,
     onlySelected: false,
     totalRamGb: 16,
-    shadersEnabled: true,
+    shadersEnabled: false,
     hdTexturesEnabled: false,
     localServerEnabled: false,
     manualRamGb: null,
@@ -67,6 +68,11 @@ function loadState() {
     if (!VALID_VIEWS.has(merged.activeView)) merged.activeView = "name";
     if (!Array.isArray(merged.visitedSteps)) merged.visitedSteps = [merged.activeView];
     if (!Array.isArray(merged.selectedModIds)) merged.selectedModIds = [];
+    // Drop removed cheat/heavy stub IDs when migrating from older local drafts
+    const validModIds = new Set(MOD_STUBS.map((m) => m.id));
+    merged.selectedModIds = merged.selectedModIds.filter((id) => validModIds.has(id));
+    if (!Array.isArray(merged.modCategories)) merged.modCategories = [];
+    merged.modCategories = merged.modCategories.filter((c) => VALID_CATEGORIES.has(c));
     if (!SYSTEM_RAM_OPTIONS.includes(merged.totalRamGb)) merged.totalRamGb = 16;
     if (!isLoaderSupported(merged.versionId, merged.loaderId)) {
       merged.loaderId = getVersionInfo(merged.versionId).loaders[0];
@@ -413,14 +419,25 @@ function bindEvents() {
         state.manualRamGb = null;
         state.visitedSteps = ["name", "platform", "mods", "memory"];
         render();
-        showSnackbar(`Выбран шаблон «${preset.name}» — можно перейти к памяти или сразу к Java`);
+        showSnackbar(`Выбран шаблон «${preset.name}». Можно перейти к памяти или сразу к Java`);
       }
       return;
     }
 
     const catBtn = event.target.closest("[data-category]");
     if (catBtn) {
-      state.modCategory = catBtn.getAttribute("data-category");
+      const cat = catBtn.getAttribute("data-category");
+      if (cat === "all") {
+        state.modCategories = [];
+      } else {
+        const set = new Set(state.modCategories);
+        if (set.has(cat)) {
+          set.delete(cat);
+        } else {
+          set.add(cat);
+        }
+        state.modCategories = [...set];
+      }
       render();
       return;
     }
@@ -494,7 +511,7 @@ function bindEvents() {
 
     if (event.target.closest("#btn-clear-mod-filters")) {
       state.modSearch = "";
-      state.modCategory = "all";
+      state.modCategories = [];
       state.onlySelected = false;
       render();
       return;
@@ -516,9 +533,10 @@ function bindEvents() {
         "stub-ferritecore",
         "stub-modernfix",
         "stub-entityculling",
-        "stub-jei",
-        "stub-mousetweaks",
-        "stub-appleskin",
+        "stub-immediatelyfast",
+        "stub-modmenu",
+        "stub-controlling",
+        "stub-borderless",
         "stub-foamfix"
       ]);
       const compatibleAdditions = MOD_STUBS.filter(

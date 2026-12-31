@@ -119,7 +119,7 @@ export function calculateRamRecommendation({
   } else if (idealGb > gcCeilingGb && recommendedGb === gcCeilingGb && manualRamGb === null) {
     status = "info";
     statusTitle = "Применён потолок для плавного GC";
-    statusMessage = `Расчётная потребность — ${formatGb(idealGb)}, но рекомендовано ${formatGb(gcCeilingGb)}, чтобы сборщик мусора Java не вызывал длинные фризы.`;
+    statusMessage = `Расчётная потребность: ${formatGb(idealGb)}, но рекомендовано ${formatGb(gcCeilingGb)}, чтобы сборщик мусора Java не вызывал длинные фризы.`;
   } else if (manualRamGb !== null && manualRamGb > gcCeilingGb + 2) {
     status = "warning";
     statusTitle = "Слишком большой heap";

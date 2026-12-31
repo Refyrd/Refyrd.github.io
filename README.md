@@ -11,9 +11,9 @@ This is a frontend prototype without external API integrations. Mod entries are 
 ## Features
 
 - Guided 5-step wizard with Material Design 3 progress stepper and plain-language hints:
-  1. Modpack name, optional author/description, quick name ideas, and starter templates (`FPS Boost`, `Vanilla+`, `Heavy RPG`).
+  1. Modpack name, optional author/description, quick name ideas, and starter templates (`Только оптимизация`, `Ваниль + удобство`, `Оптимизация + визуал`).
   2. Minecraft version and loader selection (`Fabric`, `NeoForge`, `Forge`, `Quilt`) with compatibility checks and explanations.
-  3. Categorized stub mod catalog: Optimization, QoL, Interface, Graphics, Content, and Libraries, with search and simple RAM weight badges.
+  3. Lightweight, server-safe stub mod catalog with icons beside every mod and multi-select categories (`Оптимизация`, `Удобство`, `Визуал`). Cheat-adjacent utilities and heavy content packs are excluded.
   4. System RAM slider with Windows 11 lookup tip, shader/HD/LAN switches, automatic safe `-Xmx` calculation, and optional manual override.
   5. Result summary, launcher setup instructions, and multiple curated JVM argument profiles matched to `Java 8`, `Java 17`, or `Java 21`.
 - Typography set entirely in `Google Sans` (with Cyrillic and Latin support).

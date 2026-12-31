@@ -30,6 +30,22 @@ code {
   font-family: var(--md-ref-typeface-plain);
 }
 
+a[href],
+button:not(:disabled),
+summary,
+select:not(:disabled),
+label[for],
+label:has(> input[type="checkbox"]),
+label:has(> input[type="radio"]) {
+  cursor: pointer;
+}
+
+button:disabled,
+input:disabled,
+select:disabled {
+  cursor: not-allowed;
+}
+
 .stat-tile__value,
 .version-card__number,
 .stepper-step__num {
@@ -716,10 +732,51 @@ code {
   gap: 10px;
 }
 
+.mod-card__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.mod-card__icon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--md-sys-shape-corner-small);
+  background-color: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.mod-card--selected .mod-card__icon {
+  background-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+
 .mod-card__title {
   margin: 0;
   font-size: 1rem;
   font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.mod-chip-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--md-sys-shape-corner-small);
+  background-color: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.mod-chip-item .md-icon {
+  color: var(--md-sys-color-primary);
 }
 
 .mod-card__check {
@@ -1003,6 +1060,17 @@ code {
 
   .md-snackbar {
     bottom: calc(var(--app-bottom-nav-height) + 14px);
+  }
+
+  .md-chip,
+  .md-btn {
+    min-height: 44px;
+  }
+
+  .md-field__input,
+  .md-field__textarea,
+  .md-search__input {
+    font-size: 1rem;
   }
 }
 

@@ -1,6 +1,5 @@
-/* Local stub catalog for Minecraft versions, loaders, mods, and presets.
- * No external API calls are made in this shell version.
- */
+// Local stub catalog: only lightweight, server-safe client/optimization mods.
+// No cheat-adjacent utilities (no mouse tweaks, inventory sorters, minimaps, or info overlays) and no heavy content packs.
 
 export const MC_VERSIONS = [
   { id: "1.21.4", label: "1.21.4", java: 21, group: "Актуальная", loaders: ["fabric", "neoforge", "forge", "quilt"], baseRamMb: 2650 },
@@ -19,47 +18,44 @@ export const LOADERS = [
     id: "fabric",
     name: "Fabric",
     overheadMb: 250,
-    note: "Лёгкое и быстрое ядро, лучший выбор для оптимизации и Vanilla+"
+    note: "Лёгкое ядро: лучший вариант для оптимизации, удобства и визуала"
   },
   {
     id: "neoforge",
     name: "NeoForge",
     overheadMb: 550,
-    note: "Современное продолжение Forge для крупных контент-сборок (1.20.1+)"
+    note: "Современное продолжение Forge для версий 1.20.1+"
   },
   {
     id: "forge",
     name: "Forge",
     overheadMb: 650,
-    note: "Классическое ядро с огромной базой старых и новых модов"
+    note: "Классическое ядро с поддержкой старых версий (1.7.10, 1.12.2)"
   },
   {
     id: "quilt",
     name: "Quilt",
     overheadMb: 280,
-    note: "Форк Fabric с расширенным API для разработчиков (совместим с частью модов)"
+    note: "Форк Fabric для совместимой части клиентских модов"
   }
 ];
 
 export const MOD_CATEGORIES = [
-  { id: "all", name: "Все" },
   { id: "optimization", name: "Оптимизация" },
   { id: "qol", name: "Удобство" },
-  { id: "interface", name: "Интерфейс" },
-  { id: "graphics", name: "Графика" },
-  { id: "content", name: "Контент" },
-  { id: "library", name: "Библиотеки" }
+  { id: "visual", name: "Визуал" }
 ];
 
-/* Stub mod entries — placeholders standing in for future Modrinth / CurseForge API results */
+// Placeholder entries standing in for future Modrinth / CurseForge API results.
 export const MOD_STUBS = [
   // Optimization
   {
     id: "stub-sodium",
-    name: "Sodium (заглушка)",
+    name: "Sodium",
+    icon: "speed",
     category: "optimization",
-    summary: "Переписывает движок рендера для заметного прироста FPS и плавности кадров.",
-    ramImpactMb: 140,
+    summary: "Переписывает движок рендера для более плавного FPS без изменения графики.",
+    ramImpactMb: 120,
     loaders: ["fabric", "neoforge", "quilt"],
     minVersion: "1.16.5",
     maxVersion: "1.21.4",
@@ -67,10 +63,11 @@ export const MOD_STUBS = [
   },
   {
     id: "stub-lithium",
-    name: "Lithium (заглушка)",
+    name: "Lithium",
+    icon: "boltTimer",
     category: "optimization",
-    summary: "Ускоряет логику тиков, физику и ИИ мобов без изменения ванильных механик.",
-    ramImpactMb: 80,
+    summary: "Ускоряет игровую логику, физику и ИИ без изменения ванильных механик.",
+    ramImpactMb: 70,
     loaders: ["fabric", "neoforge", "quilt"],
     minVersion: "1.16.5",
     maxVersion: "1.21.4",
@@ -78,9 +75,10 @@ export const MOD_STUBS = [
   },
   {
     id: "stub-ferritecore",
-    name: "FerriteCore (заглушка)",
+    name: "FerriteCore",
+    icon: "memory",
     category: "optimization",
-    summary: "Снижает потребление оперативной памяти моделями блоков и состояний.",
+    summary: "Уменьшает расход оперативной памяти моделями блоков и состояний.",
     ramImpactMb: -260,
     loaders: ["fabric", "neoforge", "forge", "quilt"],
     minVersion: "1.16.5",
@@ -89,10 +87,11 @@ export const MOD_STUBS = [
   },
   {
     id: "stub-entityculling",
-    name: "Entity Culling (заглушка)",
+    name: "Entity Culling",
+    icon: "eyeOff",
     category: "optimization",
-    summary: "Не рендерит сущности и блок-энтити, скрытые за стенами и рельефом.",
-    ramImpactMb: 60,
+    summary: "Не рисует сущности, скрытые за стенами и рельефом.",
+    ramImpactMb: 55,
     loaders: ["fabric", "neoforge", "forge", "quilt"],
     minVersion: "1.16.5",
     maxVersion: "1.21.4",
@@ -100,10 +99,11 @@ export const MOD_STUBS = [
   },
   {
     id: "stub-immediatelyfast",
-    name: "ImmediatelyFast (заглушка)",
+    name: "ImmediatelyFast",
+    icon: "display",
     category: "optimization",
-    summary: "Оптимизирует отрисовку HUD, текста, инвентаря и табличек.",
-    ramImpactMb: 50,
+    summary: "Ускоряет отрисовку интерфейса, текста, табличек и инвентаря.",
+    ramImpactMb: 45,
     loaders: ["fabric", "neoforge", "forge", "quilt"],
     minVersion: "1.19.2",
     maxVersion: "1.21.4",
@@ -111,9 +111,10 @@ export const MOD_STUBS = [
   },
   {
     id: "stub-modernfix",
-    name: "ModernFix (заглушка)",
+    name: "ModernFix",
+    icon: "memory",
     category: "optimization",
-    summary: "Ускоряет загрузку сборок и сокращает пиковое потребление RAM при старте.",
+    summary: "Ускоряет запуск игры и снижает пиковое потребление RAM при загрузке.",
     ramImpactMb: -180,
     loaders: ["fabric", "neoforge", "forge", "quilt"],
     minVersion: "1.16.5",
@@ -122,9 +123,10 @@ export const MOD_STUBS = [
   },
   {
     id: "stub-foamfix",
-    name: "Legacy FoamFix (заглушка)",
+    name: "Legacy FoamFix",
+    icon: "memory",
     category: "optimization",
-    summary: "Классическая оптимизация потребления памяти для старых сборок Forge.",
+    summary: "Снижает потребление памяти в старых версиях Forge (1.7.10, 1.12.2).",
     ramImpactMb: -220,
     loaders: ["forge"],
     minVersion: "1.7.10",
@@ -132,34 +134,37 @@ export const MOD_STUBS = [
     side: "Клиент/Сервер"
   },
 
-  // QoL / Convenience
+  // Convenience (strictly server-safe, no gameplay automation or radar)
   {
-    id: "stub-jei",
-    name: "JEI / REI (заглушка)",
+    id: "stub-fabric-api",
+    name: "Fabric API",
+    icon: "extension",
     category: "qol",
-    summary: "Просмотр рецептов крафта, переплавки и применений предметов прямо в инвентаре.",
-    ramImpactMb: 190,
-    loaders: ["fabric", "neoforge", "forge", "quilt"],
-    minVersion: "1.7.10",
+    summary: "Базовая библиотека, которая нужна большинству модов на Fabric.",
+    ramImpactMb: 60,
+    loaders: ["fabric"],
+    minVersion: "1.16.5",
     maxVersion: "1.21.4",
     side: "Клиент/Сервер"
   },
   {
-    id: "stub-mousetweaks",
-    name: "Mouse Tweaks (заглушка)",
+    id: "stub-modmenu",
+    name: "Mod Menu",
+    icon: "tune",
     category: "qol",
-    summary: "Удобное перетаскивание предметов колесом и зажатой кнопкой мыши.",
-    ramImpactMb: 30,
-    loaders: ["fabric", "neoforge", "forge", "quilt"],
-    minVersion: "1.7.10",
+    summary: "Список установленных модов с быстрым переходом к их настройкам.",
+    ramImpactMb: 35,
+    loaders: ["fabric", "quilt"],
+    minVersion: "1.16.5",
     maxVersion: "1.21.4",
     side: "Клиент"
   },
   {
-    id: "stub-appleskin",
-    name: "AppleSkin (заглушка)",
+    id: "stub-controlling",
+    name: "Controlling",
+    icon: "keyboard",
     category: "qol",
-    summary: "Показывает уровень насыщения и восстановление голода на шкале еды.",
+    summary: "Поиск по клавишам и подсветка конфликтов в настройках управления.",
     ramImpactMb: 25,
     loaders: ["fabric", "neoforge", "forge", "quilt"],
     minVersion: "1.12.2",
@@ -167,79 +172,96 @@ export const MOD_STUBS = [
     side: "Клиент"
   },
   {
-    id: "stub-inventorysorter",
-    name: "Inventory Sorter (заглушка)",
+    id: "stub-borderless",
+    name: "Borderless Window",
+    icon: "display",
     category: "qol",
-    summary: "Быстрая сортировка сундуков и инвентаря по нажатию одной кнопки.",
-    ramImpactMb: 40,
+    summary: "Полноэкранный режим без рамки для быстрого переключения по Alt+Tab.",
+    ramImpactMb: 20,
     loaders: ["fabric", "neoforge", "forge", "quilt"],
-    minVersion: "1.12.2",
-    maxVersion: "1.21.4",
-    side: "Клиент/Сервер"
-  },
-  {
-    id: "stub-waystones",
-    name: "Waystones (заглушка)",
-    category: "qol",
-    summary: "Добавляет путевые камни для быстрого перемещения между точками мира.",
-    ramImpactMb: 120,
-    loaders: ["fabric", "neoforge", "forge"],
-    minVersion: "1.12.2",
-    maxVersion: "1.21.4",
-    side: "Клиент/Сервер"
-  },
-
-  // Interface
-  {
-    id: "stub-jade",
-    name: "Jade / WAILA (заглушка)",
-    category: "interface",
-    summary: "Информационная подсказка о блоке или мобе под прицелом.",
-    ramImpactMb: 55,
-    loaders: ["fabric", "neoforge", "forge", "quilt"],
-    minVersion: "1.7.10",
-    maxVersion: "1.21.4",
-    side: "Клиент/Сервер"
-  },
-  {
-    id: "stub-minimap",
-    name: "Xaero Minimap (заглушка)",
-    category: "interface",
-    summary: "Аккуратная миникарта с метками, отображением мобов и координатами.",
-    ramImpactMb: 160,
-    loaders: ["fabric", "neoforge", "forge", "quilt"],
-    minVersion: "1.12.2",
-    maxVersion: "1.21.4",
-    side: "Клиент"
-  },
-  {
-    id: "stub-modmenu",
-    name: "Mod Menu (заглушка)",
-    category: "interface",
-    summary: "Удобный список установленных модов и переход к их настройкам.",
-    ramImpactMb: 35,
-    loaders: ["fabric", "quilt"],
     minVersion: "1.16.5",
     maxVersion: "1.21.4",
     side: "Клиент"
   },
+  {
+    id: "stub-chatheads",
+    name: "Chat Heads",
+    icon: "chat",
+    category: "qol",
+    summary: "Показывает мини-аватарку игрока рядом с сообщением в чате.",
+    ramImpactMb: 25,
+    loaders: ["fabric", "neoforge", "forge", "quilt"],
+    minVersion: "1.16.5",
+    maxVersion: "1.21.4",
+    side: "Клиент"
+  },
+  {
+    id: "stub-languagereload",
+    name: "Language Reload",
+    icon: "globe",
+    category: "qol",
+    summary: "Мгновенное переключение языка интерфейса без перезагрузки ресурсов.",
+    ramImpactMb: 20,
+    loaders: ["fabric", "quilt"],
+    minVersion: "1.18.2",
+    maxVersion: "1.21.4",
+    side: "Клиент"
+  },
+  {
+    id: "stub-jei",
+    name: "JEI / REI",
+    icon: "book",
+    category: "qol",
+    summary: "Удобный справочник рецептов крафта без вмешательства в геймплей.",
+    ramImpactMb: 120,
+    loaders: ["fabric", "neoforge", "forge", "quilt"],
+    minVersion: "1.7.10",
+    maxVersion: "1.21.4",
+    side: "Клиент"
+  },
 
-  // Graphics & Shaders
+  // Visual (lightweight client polish inspired by vanilla-friendly packs)
   {
     id: "stub-iris",
-    name: "Iris Shaders (заглушка)",
-    category: "graphics",
-    summary: "Поддержка современных шейдер-паков с совместимостью со Sodium.",
-    ramImpactMb: 320,
+    name: "Iris Shaders",
+    icon: "sun",
+    category: "visual",
+    summary: "Лёгкая поддержка шейдеров с полной совместимостью со Sodium.",
+    ramImpactMb: 260,
     loaders: ["fabric", "neoforge", "quilt"],
     minVersion: "1.16.5",
     maxVersion: "1.21.4",
     side: "Клиент"
   },
   {
+    id: "stub-continuity",
+    name: "Continuity",
+    icon: "layers",
+    category: "visual",
+    summary: "Соединяет стыки стекла, книжных полок и других соседних текстур.",
+    ramImpactMb: 45,
+    loaders: ["fabric", "quilt"],
+    minVersion: "1.18.2",
+    maxVersion: "1.21.4",
+    side: "Клиент"
+  },
+  {
+    id: "stub-3dskinlayers",
+    name: "3D Skin Layers",
+    icon: "person",
+    category: "visual",
+    summary: "Делает второй слой скина игрока объёмным вместо плоского.",
+    ramImpactMb: 30,
+    loaders: ["fabric", "neoforge", "forge", "quilt"],
+    minVersion: "1.16.5",
+    maxVersion: "1.21.4",
+    side: "Клиент"
+  },
+  {
     id: "stub-zoomify",
-    name: "Zoomify (заглушка)",
-    category: "graphics",
+    name: "Zoomify",
+    icon: "zoom",
+    category: "visual",
     summary: "Плавное приближение камеры по клавише с гибкими настройками.",
     ramImpactMb: 25,
     loaders: ["fabric", "quilt"],
@@ -249,94 +271,37 @@ export const MOD_STUBS = [
   },
   {
     id: "stub-dynamiclights",
-    name: "Dynamic Lights (заглушка)",
-    category: "graphics",
-    summary: "Динамическое освещение от факелов и светящихся предметов в руках.",
-    ramImpactMb: 90,
+    name: "Dynamic Lights",
+    icon: "bulb",
+    category: "visual",
+    summary: "Свет от факела или фонаря в руке без установки блока на землю.",
+    ramImpactMb: 75,
     loaders: ["fabric", "neoforge", "forge", "quilt"],
     minVersion: "1.12.2",
     maxVersion: "1.21.4",
     side: "Клиент"
   },
-
-  // Content (higher RAM weight)
   {
-    id: "stub-biomes",
-    name: "Biome Pack (заглушка)",
-    category: "content",
-    summary: "Расширенная генерация новых биомов, растительности и структур.",
-    ramImpactMb: 520,
-    loaders: ["fabric", "neoforge", "forge", "quilt"],
-    minVersion: "1.12.2",
-    maxVersion: "1.21.4",
-    side: "Клиент/Сервер"
-  },
-  {
-    id: "stub-tech",
-    name: "Tech & Automation (заглушка)",
-    category: "content",
-    summary: "Крупный индустриальный мод с механизмами, трубами и энергосетями.",
-    ramImpactMb: 680,
-    loaders: ["neoforge", "forge", "fabric"],
-    minVersion: "1.7.10",
-    maxVersion: "1.21.4",
-    side: "Клиент/Сервер"
-  },
-  {
-    id: "stub-magic",
-    name: "Arcane Content (заглушка)",
-    category: "content",
-    summary: "Магическая прогрессия, ритуалы, новые измерения и боссы.",
-    ramImpactMb: 610,
-    loaders: ["neoforge", "forge", "fabric"],
-    minVersion: "1.7.10",
-    maxVersion: "1.21.4",
-    side: "Клиент/Сервер"
-  },
-  {
-    id: "stub-dungeons",
-    name: "Structures & Dungeons (заглушка)",
-    category: "content",
-    summary: "Десятки новых подземелий, башен и улучшенных деревень по всему миру.",
-    ramImpactMb: 440,
-    loaders: ["fabric", "neoforge", "forge", "quilt"],
-    minVersion: "1.12.2",
-    maxVersion: "1.21.4",
-    side: "Клиент/Сервер"
-  },
-
-  // Libraries
-  {
-    id: "stub-fabric-api",
-    name: "Fabric API (заглушка)",
-    category: "library",
-    summary: "Базовая библиотека, необходимая для большинства модов на Fabric.",
-    ramImpactMb: 65,
-    loaders: ["fabric"],
-    minVersion: "1.16.5",
-    maxVersion: "1.21.4",
-    side: "Клиент/Сервер"
-  },
-  {
-    id: "stub-cloth-config",
-    name: "Cloth Config (заглушка)",
-    category: "library",
-    summary: "Общий движок экранов конфигурации для модов интерфейса и QoL.",
+    id: "stub-soundphysics",
+    name: "Sound Physics",
+    icon: "sound",
+    category: "visual",
+    summary: "Добавляет мягкое эхо и приглушение звуков в пещерах и за стенами.",
     ramImpactMb: 40,
     loaders: ["fabric", "neoforge", "forge", "quilt"],
     minVersion: "1.16.5",
     maxVersion: "1.21.4",
-    side: "Клиент/Сервер"
+    side: "Клиент"
   }
 ];
 
 export const PRESETS = [
   {
     id: "fps",
-    name: "FPS Boost",
-    icon: "bolt",
-    desc: "Минимум нагрузки, максимум кадров и плавности",
-    suggestedName: "Clean FPS Pack",
+    name: "Только оптимизация",
+    icon: "speed",
+    desc: "Чистый минимум для плавного FPS на любом сервере",
+    suggestedName: "Clean FPS",
     version: "1.21.4",
     loader: "fabric",
     mods: [
@@ -355,58 +320,56 @@ export const PRESETS = [
   },
   {
     id: "vanilla-plus",
-    name: "Vanilla+",
-    icon: "sparkle",
-    desc: "Оптимизация, удобство, интерфейс и лёгкие шейдеры",
-    suggestedName: "Vanilla Plus",
+    name: "Ваниль + удобство",
+    icon: "tune",
+    desc: "Оптимизация и аккуратные клиентские улучшения без лишнего",
+    suggestedName: "Vanilla Clean",
     version: "1.21.1",
     loader: "fabric",
     mods: [
       "stub-fabric-api",
-      "stub-cloth-config",
       "stub-sodium",
       "stub-lithium",
       "stub-ferritecore",
+      "stub-entityculling",
+      "stub-immediatelyfast",
       "stub-modernfix",
-      "stub-jei",
-      "stub-mousetweaks",
-      "stub-appleskin",
-      "stub-jade",
-      "stub-minimap",
       "stub-modmenu",
-      "stub-iris",
-      "stub-zoomify"
+      "stub-controlling",
+      "stub-borderless",
+      "stub-chatheads",
+      "stub-languagereload"
     ],
-    shadersEnabled: true,
+    shadersEnabled: false,
     hdTexturesEnabled: false,
     localServerEnabled: false
   },
   {
-    id: "heavy-rpg",
-    name: "Крупная сборка",
-    icon: "layers",
-    desc: "Контентные моды, биомы, механизмы и повышенная RAM",
-    suggestedName: "Frontier Modpack",
-    version: "1.20.1",
-    loader: "forge",
+    id: "visual-pack",
+    name: "Оптимизация + визуал",
+    icon: "sun",
+    desc: "Плавная картинка, шейдеры, объёмные скины и живой звук",
+    suggestedName: "Aest Clean Pack",
+    version: "1.21.1",
+    loader: "fabric",
     mods: [
+      "stub-fabric-api",
+      "stub-sodium",
+      "stub-lithium",
       "stub-ferritecore",
-      "stub-modernfix",
       "stub-entityculling",
-      "stub-jei",
-      "stub-mousetweaks",
-      "stub-inventorysorter",
-      "stub-waystones",
-      "stub-jade",
-      "stub-minimap",
-      "stub-biomes",
-      "stub-tech",
-      "stub-magic",
-      "stub-dungeons",
-      "stub-cloth-config"
+      "stub-modernfix",
+      "stub-modmenu",
+      "stub-chatheads",
+      "stub-iris",
+      "stub-continuity",
+      "stub-3dskinlayers",
+      "stub-zoomify",
+      "stub-dynamiclights",
+      "stub-soundphysics"
     ],
-    shadersEnabled: false,
-    hdTexturesEnabled: true,
+    shadersEnabled: true,
+    hdTexturesEnabled: false,
     localServerEnabled: false
   }
 ];

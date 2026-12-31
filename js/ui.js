@@ -30,8 +30,7 @@ function getCategoryName(categoryId) {
 function formatFriendlyRamImpact(mb) {
   if (mb < 0) return { label: `Экономит ${Math.abs(mb)} МБ`, tone: "primary" };
   if (mb <= 90) return { label: `Лёгкий · ~${mb} МБ`, tone: "neutral" };
-  if (mb < 400) return { label: `Средний · ~${mb} МБ`, tone: "secondary" };
-  return { label: `Тяжёлый · ~${mb} МБ`, tone: "warning" };
+  return { label: `Средний · ~${mb} МБ`, tone: "secondary" };
 }
 
 function stepFooter({ prev, next, stepNumber, nextLabel = "Далее", nextPrimary = true }) {
@@ -127,7 +126,7 @@ export function renderNameView(state) {
     <div class="section-header">
       <div>
         <h2 class="md-headline-medium" id="heading-name">1. Как назовём сборку?</h2>
-        <p class="md-body-large">Пройдём 5 простых шагов — в конце вы получите готовую рекомендацию по памяти и лучшие аргументы Java.</p>
+        <p class="md-body-large">Пройдём 5 простых шагов. В конце вы получите расчёт памяти и подходящие аргументы Java.</p>
       </div>
     </div>
 
@@ -145,7 +144,7 @@ export function renderNameView(state) {
           <label for="input-pack-name" class="md-field__label">Название сборки</label>
         </div>
         <div class="md-field__support">
-          <span>Любое понятное название — его можно поменять позже</span>
+          <span>Любое понятное название, его можно поменять позже</span>
           <span id="pack-name-counter">${state.packName.length}/60</span>
         </div>
       </div>
@@ -155,7 +154,7 @@ export function renderNameView(state) {
         <div class="md-chip-group">${ideaChips}</div>
       </div>
 
-      <details class="md-details" ${state.packAuthor || state.packDescription ? "" : ""}>
+      <details class="md-details">
         <summary>
           <span>Добавить автора или описание (необязательно)</span>
           <span class="md-details__chevron">${icon("chevronDown", "md-icon--sm")}</span>
@@ -202,7 +201,7 @@ export function renderNameView(state) {
 
     <div class="md-banner md-banner--info">
       ${icon("info")}
-      <span>Сейчас сайт работает как оболочка с заглушками вместо модов — без подключения к API.</span>
+      <span>Сейчас сайт работает как оболочка с заглушками вместо модов, без подключения к API и без рекламы.</span>
     </div>
 
     ${stepFooter({ prev: null, next: "platform", stepNumber: 1, nextLabel: "Дальше: версия и ядро" })}
@@ -280,33 +279,41 @@ export function renderPlatformView(state, calc) {
   `;
 }
 
-/* STEP 3: Mods (Stubs) */
+/* STEP 3: Mods (Stubs, multi-category select, icons beside names) */
 export function renderModsView(state, calc) {
   const query = state.modSearch.trim().toLowerCase();
+  const activeCategories = Array.isArray(state.modCategories) ? state.modCategories : [];
 
   const categoryCounts = {};
   for (const cat of MOD_CATEGORIES) {
-    if (cat.id === "all") {
-      categoryCounts[cat.id] = MOD_STUBS.filter((m) => !state.onlyCompatible || isModCompatible(m, state.versionId, state.loaderId)).length;
-    } else {
-      categoryCounts[cat.id] = MOD_STUBS.filter(
-        (m) => m.category === cat.id && (!state.onlyCompatible || isModCompatible(m, state.versionId, state.loaderId))
-      ).length;
-    }
+    categoryCounts[cat.id] = MOD_STUBS.filter(
+      (m) => m.category === cat.id && (!state.onlyCompatible || isModCompatible(m, state.versionId, state.loaderId))
+    ).length;
   }
 
-  const categoryChips = MOD_CATEGORIES.map((cat) => {
-    const selected = state.modCategory === cat.id;
-    return `
-      <button type="button" class="md-chip md-state ${selected ? "md-chip--selected" : ""}" data-category="${cat.id}" aria-pressed="${selected}">
-        <span>${escapeHtml(cat.name)}</span>
-        <span class="md-chip__count">${categoryCounts[cat.id]}</span>
-      </button>
-    `;
-  }).join("");
+  const allCount = MOD_STUBS.filter((m) => !state.onlyCompatible || isModCompatible(m, state.versionId, state.loaderId)).length;
+  const allSelected = activeCategories.length === 0;
+
+  const categoryChips = [
+    `<button type="button" class="md-chip md-state ${allSelected ? "md-chip--selected" : ""}" data-category="all" aria-pressed="${allSelected}">
+      ${allSelected ? icon("check", "md-icon--sm") : ""}
+      <span>Все</span>
+      <span class="md-chip__count">${allCount}</span>
+    </button>`,
+    ...MOD_CATEGORIES.map((cat) => {
+      const selected = activeCategories.includes(cat.id);
+      return `
+        <button type="button" class="md-chip md-state ${selected ? "md-chip--selected" : ""}" data-category="${cat.id}" aria-pressed="${selected}">
+          ${selected ? icon("check", "md-icon--sm") : ""}
+          <span>${escapeHtml(cat.name)}</span>
+          <span class="md-chip__count">${categoryCounts[cat.id]}</span>
+        </button>
+      `;
+    })
+  ].join("");
 
   const filteredMods = MOD_STUBS.filter((mod) => {
-    if (state.modCategory !== "all" && mod.category !== state.modCategory) return false;
+    if (activeCategories.length > 0 && !activeCategories.includes(mod.category)) return false;
     if (state.onlyCompatible && !isModCompatible(mod, state.versionId, state.loaderId)) return false;
     if (state.onlySelected && !state.selectedModIds.includes(mod.id)) return false;
     if (query) {
@@ -333,11 +340,14 @@ export function renderModsView(state, calc) {
             >
               <div>
                 <div class="mod-card__top">
-                  <div style="min-width: 0;">
-                    <h3 class="mod-card__title">${escapeHtml(mod.name)}</h3>
-                    <div class="row-wrap" style="margin-top: 4px; gap: 6px;">
-                      <span class="md-badge md-badge--outline">${escapeHtml(getCategoryName(mod.category))}</span>
-                      <span class="md-badge md-badge--neutral">${escapeHtml(mod.side)}</span>
+                  <div class="mod-card__head">
+                    <span class="mod-card__icon">${icon(mod.icon || "extension")}</span>
+                    <div style="min-width: 0;">
+                      <h3 class="mod-card__title">${escapeHtml(mod.name)}</h3>
+                      <div class="row-wrap" style="margin-top: 4px; gap: 6px;">
+                        <span class="md-badge md-badge--outline">${escapeHtml(getCategoryName(mod.category))}</span>
+                        <span class="md-badge md-badge--neutral">${escapeHtml(mod.side)}</span>
+                      </div>
                     </div>
                   </div>
                   <span class="mod-card__check" aria-hidden="true">${icon("check", "md-icon--sm")}</span>
@@ -365,7 +375,7 @@ export function renderModsView(state, calc) {
     <div class="section-header">
       <div>
         <h2 class="md-headline-medium" id="heading-mods">3. Какие моды добавить?</h2>
-        <p class="md-body-large">Нажимайте на карточки, чтобы добавить или убрать мод. Это временные заглушки для расчёта памяти.</p>
+        <p class="md-body-large">Только лёгкие клиентские и оптимизационные заглушки, без читов и тяжёлого контента. Можно выбрать сразу несколько категорий.</p>
       </div>
       <span class="md-badge md-badge--secondary">Выбрано: ${calc.compatibleMods.length}</span>
     </div>
@@ -376,7 +386,7 @@ export function renderModsView(state, calc) {
           <div class="md-banner md-banner--warning">
             ${icon("warning")}
             <div class="row-between" style="flex: 1;">
-              <span>Есть ${incompatibleSelected} модов от другой версии или ядра — они не учитываются в расчёте.</span>
+              <span>Есть ${incompatibleSelected} модов от другой версии или ядра. Они не учитываются в расчёте.</span>
               <button type="button" class="md-btn md-btn--text md-btn--sm md-state" id="btn-prune-incompatible">Убрать лишние</button>
             </div>
           </div>
@@ -413,13 +423,16 @@ export function renderModsView(state, calc) {
         </button>
       </div>
 
-      <div class="md-chip-group" role="group" aria-label="Категории модов">
-        ${categoryChips}
+      <div class="stack-sm">
+        <span class="md-label-small" style="color: var(--md-sys-color-on-surface-variant);">Категории (можно выбрать несколько):</span>
+        <div class="md-chip-group" role="group" aria-label="Категории модов">
+          ${categoryChips}
+        </div>
       </div>
 
       <div class="row-between">
         <span class="md-body-small" style="color: var(--md-sys-color-on-surface-variant);">
-          Показано: ${filteredMods.length} · Это поможет точнее подобрать объём оперативной памяти
+          Показано: ${filteredMods.length}
         </span>
         <div class="row-wrap">
           <button type="button" class="md-btn md-btn--tonal md-btn--sm md-state" id="btn-select-recommended">Добавить рекомендуемые</button>
@@ -698,13 +711,22 @@ export function renderJavaResultView(state, calc, jvmProfiles) {
             <div>
               <div class="summary-mod-group__title">${escapeHtml(getCategoryName(catId))} (${items.length})</div>
               <div class="md-chip-group" style="margin-top: 6px;">
-                ${items.map((m) => `<span class="md-badge md-badge--neutral">${escapeHtml(m.name)}</span>`).join("")}
+                ${items
+                  .map(
+                    (m) => `
+                      <span class="mod-chip-item">
+                        ${icon(m.icon || "extension", "md-icon--sm")}
+                        <span>${escapeHtml(m.name)}</span>
+                      </span>
+                    `
+                  )
+                  .join("")}
               </div>
             </div>
           `
         )
         .join("")
-    : `<p class="md-body-small" style="margin: 0; color: var(--md-sys-color-on-surface-variant);">Моды не выбраны — параметры рассчитаны для чистой версии игры.</p>`;
+    : `<p class="md-body-small" style="margin: 0; color: var(--md-sys-color-on-surface-variant);">Моды не выбраны. Параметры рассчитаны для чистой версии игры.</p>`;
 
   return `
     <div class="section-header">
@@ -753,8 +775,8 @@ export function renderJavaResultView(state, calc, jvmProfiles) {
       </summary>
       <div class="md-details__body">
         <span>1. Откройте настройки вашей сборки в лаунчере (Prism Launcher, Modrinth App, ATLauncher или официальном лаунчере).</span>
-        <span>2. Найдите поле <strong>«Аргументы Java / JVM Arguments»</strong> и вставьте скопированную строку вместо старых <code>-Xmx</code>.</span>
-        <span>3. Убедитесь, что выбрана <strong>Java ${calc.version.java}</strong> — тогда аргументы заработают без ошибок.</span>
+        <span>2. Найдите поле <strong>Аргументы Java / JVM Arguments</strong> и вставьте скопированную строку вместо старых <code>-Xmx</code>.</span>
+        <span>3. Убедитесь, что выбрана <strong>Java ${calc.version.java}</strong>. Тогда аргументы заработают без ошибок.</span>
       </div>
     </details>
 
@@ -762,7 +784,7 @@ export function renderJavaResultView(state, calc, jvmProfiles) {
       <div>
         <h3 class="md-title-large" style="margin: 0;">Выберите подходящий профиль</h3>
         <p class="md-body-small" style="margin: 2px 0 0; color: var(--md-sys-color-on-surface-variant);">
-          Если не хотите разбираться — просто оставьте первый профиль (${escapeHtml(activeProfile.name)}).
+          Если не хотите разбираться, оставьте первый профиль (${escapeHtml(activeProfile.name)}).
         </p>
       </div>
       <div class="jvm-list">${profileCards}</div>
