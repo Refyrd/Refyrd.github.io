@@ -10,19 +10,16 @@ This is a frontend prototype without external API integrations. Mod entries are 
 
 ## Features
 
-- Modpack metadata: name, optional author, short description, and quick presets (`FPS Boost`, `Vanilla+`, `Heavy RPG`).
-- Minecraft version and loader selection (`Fabric`, `NeoForge`, `Forge`, `Quilt`) with automatic loader compatibility checks.
-- Categorized stub mod catalog: Optimization, QoL, Interface, Graphics, Content, and Libraries, with search and compatibility filters.
-- Local RAM calculator based on version, loader overhead, selected mod weights, shaders, HD resource packs, local server toggle, and total system RAM.
-- Multiple curated JVM argument profiles matched to the required Java version (`Java 8`, `Java 17`, `Java 21`) with one-click copy:
-  - Aikar's Flags (G1GC)
-  - Generational ZGC (Java 21+)
-  - Shenandoah GC (Java 17+)
-  - Classic CMS (Java 8)
-  - Low-RAM compact profile
+- Guided 5-step wizard with Material Design 3 progress stepper and plain-language hints:
+  1. Modpack name, optional author/description, quick name ideas, and starter templates (`FPS Boost`, `Vanilla+`, `Heavy RPG`).
+  2. Minecraft version and loader selection (`Fabric`, `NeoForge`, `Forge`, `Quilt`) with compatibility checks and explanations.
+  3. Categorized stub mod catalog: Optimization, QoL, Interface, Graphics, Content, and Libraries, with search and simple RAM weight badges.
+  4. System RAM slider with Windows 11 lookup tip, shader/HD/LAN switches, automatic safe `-Xmx` calculation, and optional manual override.
+  5. Result summary, launcher setup instructions, and multiple curated JVM argument profiles matched to `Java 8`, `Java 17`, or `Java 21`.
+- Typography set entirely in `Google Sans` (with Cyrillic and Latin support).
 - Persistent draft storage in `localStorage`.
 - Export options: copy JVM flags, copy Markdown summary, or download JSON draft.
-- Material Design 3 light and dark color schemes with adaptive Navigation Rail (desktop), Bottom Navigation Bar (mobile), and Summary Side Sheet.
+- Material Design 3 light and dark color schemes with adaptive Navigation Rail (desktop), Bottom Navigation Bar (mobile), and clickable Summary Side Sheet.
 
 ## Project Structure
 

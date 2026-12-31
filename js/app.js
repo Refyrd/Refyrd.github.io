@@ -1,4 +1,4 @@
-/* Application state, event handling, localStorage persistence, and export actions. */
+/* Application state, 5-step wizard navigation, localStorage persistence, and exports. */
 
 import { icon } from "./icons.js";
 import { PRESETS, SYSTEM_RAM_OPTIONS, MOD_STUBS } from "./data.js";
@@ -11,18 +11,30 @@ import {
   formatGb
 } from "./calculator.js";
 import {
-  renderGeneralView,
+  STEPS,
+  renderStepper,
+  renderNameView,
+  renderPlatformView,
   renderModsView,
-  renderRuntimeView,
-  renderSummaryContent
+  renderMemoryView,
+  renderJavaResultView,
+  renderSummarySheet
 } from "./ui.js";
 
-const STORAGE_KEY = "mc_pack_builder_v1";
+const STORAGE_KEY = "mc_pack_builder_v2";
 const THEME_KEY = "mc_pack_builder_theme";
+const VALID_VIEWS = new Set(STEPS.map((s) => s.id));
+
+const LEGACY_VIEW_MAP = {
+  general: "name",
+  runtime: "memory",
+  summary: "java"
+};
 
 function createDefaultState() {
   return {
-    activeView: "general",
+    activeView: "name",
+    visitedSteps: ["name"],
     packName: "Vanilla Plus",
     packAuthor: "",
     packDescription: "Лёгкая сборка с оптимизацией, удобством и аккуратным интерфейсом.",
@@ -45,10 +57,15 @@ function createDefaultState() {
 
 function loadState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("mc_pack_builder_v1");
     if (!raw) return createDefaultState();
     const parsed = JSON.parse(raw);
     const merged = { ...createDefaultState(), ...parsed };
+    if (LEGACY_VIEW_MAP[merged.activeView]) {
+      merged.activeView = LEGACY_VIEW_MAP[merged.activeView];
+    }
+    if (!VALID_VIEWS.has(merged.activeView)) merged.activeView = "name";
+    if (!Array.isArray(merged.visitedSteps)) merged.visitedSteps = [merged.activeView];
     if (!Array.isArray(merged.selectedModIds)) merged.selectedModIds = [];
     if (!SYSTEM_RAM_OPTIONS.includes(merged.totalRamGb)) merged.totalRamGb = 16;
     if (!isLoaderSupported(merged.versionId, merged.loaderId)) {
@@ -64,7 +81,7 @@ function saveState() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
-    // Ignore storage quota errors in restricted modes
+    // Ignore storage errors in restricted environments
   }
 }
 
@@ -221,10 +238,11 @@ function exportDraftJson(calc, jvmProfiles) {
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  const slug = (state.packName || "modpack")
-    .toLowerCase()
-    .replace(/[^a-z0-9а-яё]+/gi, "-")
-    .replace(/^-|-$/g, "") || "modpack";
+  const slug =
+    (state.packName || "modpack")
+      .toLowerCase()
+      .replace(/[^a-z0-9а-яё]+/gi, "-")
+      .replace(/^-|-$/g, "") || "modpack";
   a.href = url;
   a.download = `${slug}-draft.json`;
   document.body.appendChild(a);
@@ -261,38 +279,47 @@ function updateNavIndicators() {
 function render(preserveFocusId = null) {
   const { calc, jvmProfiles } = getComputed();
 
-  // Keep header title synced with pack name
+  if (!state.visitedSteps.includes(state.activeView)) {
+    state.visitedSteps = [...state.visitedSteps, state.activeView];
+  }
+
   const topbarTitle = document.getElementById("topbar-title");
   if (topbarTitle) {
     topbarTitle.textContent = state.packName.trim() || "MC Pack Builder";
   }
 
-  // Toggle visible section
+  const stepper = document.getElementById("stepper-shell");
+  if (stepper) {
+    stepper.innerHTML = renderStepper(state.activeView, state.visitedSteps);
+  }
+
   const views = {
-    general: document.getElementById("view-general"),
+    name: document.getElementById("view-name"),
+    platform: document.getElementById("view-platform"),
     mods: document.getElementById("view-mods"),
-    runtime: document.getElementById("view-runtime"),
-    summary: document.getElementById("view-summary")
+    memory: document.getElementById("view-memory"),
+    java: document.getElementById("view-java")
   };
 
   Object.entries(views).forEach(([key, section]) => {
     section.hidden = key !== state.activeView;
   });
 
-  if (state.activeView === "general") {
-    views.general.innerHTML = renderGeneralView(state, calc);
+  if (state.activeView === "name") {
+    views.name.innerHTML = renderNameView(state);
+  } else if (state.activeView === "platform") {
+    views.platform.innerHTML = renderPlatformView(state, calc);
   } else if (state.activeView === "mods") {
     views.mods.innerHTML = renderModsView(state, calc);
-  } else if (state.activeView === "runtime") {
-    views.runtime.innerHTML = renderRuntimeView(state, calc, jvmProfiles);
-  } else if (state.activeView === "summary") {
-    views.summary.innerHTML = `<div class="summary-sheet summary-sheet--mobile-view">${renderSummaryContent(state, calc, jvmProfiles, true)}</div>`;
+  } else if (state.activeView === "memory") {
+    views.memory.innerHTML = renderMemoryView(state, calc);
+  } else if (state.activeView === "java") {
+    views.java.innerHTML = renderJavaResultView(state, calc, jvmProfiles);
   }
 
-  // Desktop persistent side sheet is always up to date
   const sheet = document.getElementById("summary-sheet");
   if (sheet) {
-    sheet.innerHTML = renderSummaryContent(state, calc, jvmProfiles, false);
+    sheet.innerHTML = renderSummarySheet(state, calc, jvmProfiles);
   }
 
   updateNavIndicators();
@@ -311,6 +338,7 @@ function render(preserveFocusId = null) {
 }
 
 function setActiveView(viewId) {
+  if (!VALID_VIEWS.has(viewId)) return;
   state.activeView = viewId;
   render();
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -335,11 +363,18 @@ function handleAction(action) {
 }
 
 function bindEvents() {
-  // Navigation clicks anywhere (rail, bottom bar, step buttons)
   document.addEventListener("click", (event) => {
     const navBtn = event.target.closest("[data-nav]");
     if (navBtn) {
       setActiveView(navBtn.getAttribute("data-nav"));
+      return;
+    }
+
+    const quickNameBtn = event.target.closest("[data-quick-name]");
+    if (quickNameBtn) {
+      state.packName = quickNameBtn.getAttribute("data-quick-name");
+      state.activePresetId = null;
+      render();
       return;
     }
 
@@ -376,8 +411,9 @@ function bindEvents() {
         state.hdTexturesEnabled = preset.hdTexturesEnabled;
         state.localServerEnabled = preset.localServerEnabled;
         state.manualRamGb = null;
+        state.visitedSteps = ["name", "platform", "mods", "memory"];
         render();
-        showSnackbar(`Применён пресет «${preset.name}»`);
+        showSnackbar(`Выбран шаблон «${preset.name}» — можно перейти к памяти или сразу к Java`);
       }
       return;
     }
@@ -491,7 +527,7 @@ function bindEvents() {
       state.selectedModIds = [...new Set([...state.selectedModIds, ...compatibleAdditions])];
       state.activePresetId = null;
       render();
-      showSnackbar("Добавлены базовые заглушки оптимизации и QoL");
+      showSnackbar("Добавлены рекомендуемые моды для оптимизации и удобства");
       return;
     }
 
@@ -499,19 +535,18 @@ function bindEvents() {
       const { calc } = getComputed();
       state.selectedModIds = calc.compatibleMods.map((m) => m.id);
       render();
-      showSnackbar("Несовместимые заглушки удалены");
+      showSnackbar("Неподходящие моды убраны");
       return;
     }
 
     if (event.target.closest("#btn-reset-manual-ram")) {
       state.manualRamGb = null;
       render();
-      showSnackbar("Включён автоподбор RAM");
+      showSnackbar("Включён автоподбор памяти");
       return;
     }
   });
 
-  // Inputs (live updates without breaking typing focus)
   document.addEventListener("input", (event) => {
     const target = event.target;
 
@@ -523,15 +558,13 @@ function bindEvents() {
       const topbarTitle = document.getElementById("topbar-title");
       if (topbarTitle) topbarTitle.textContent = state.packName.trim() || "MC Pack Builder";
       const { calc, jvmProfiles } = getComputed();
-      document.getElementById("summary-sheet").innerHTML = renderSummaryContent(state, calc, jvmProfiles, false);
+      document.getElementById("summary-sheet").innerHTML = renderSummarySheet(state, calc, jvmProfiles);
       saveState();
       return;
     }
 
     if (target.id === "input-pack-author") {
       state.packAuthor = target.value;
-      const { calc, jvmProfiles } = getComputed();
-      document.getElementById("summary-sheet").innerHTML = renderSummaryContent(state, calc, jvmProfiles, false);
       saveState();
       return;
     }
@@ -564,7 +597,6 @@ function bindEvents() {
     }
   });
 
-  // Switches
   document.addEventListener("change", (event) => {
     const target = event.target;
     if (target.id === "switch-shaders") {
@@ -579,7 +611,6 @@ function bindEvents() {
     }
   });
 
-  // Topbar actions
   document.getElementById("topbar-copy-jvm").addEventListener("click", () => handleAction("copy-active-jvm"));
   document.getElementById("topbar-theme-btn").addEventListener("click", () => {
     currentTheme = currentTheme === "dark" ? "light" : "dark";
@@ -591,7 +622,6 @@ function bindEvents() {
   });
   document.getElementById("topbar-reset-btn").addEventListener("click", () => toggleDialog(true));
 
-  // Reset dialog
   document.getElementById("reset-cancel-btn").addEventListener("click", () => toggleDialog(false));
   document.getElementById("reset-confirm-btn").addEventListener("click", () => {
     state = createDefaultState();
@@ -603,18 +633,20 @@ function bindEvents() {
     if (event.target.id === "reset-dialog") toggleDialog(false);
   });
 
-  // Escape closes dialog
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") toggleDialog(false);
   });
 
-  // M3 Top App Bar scroll elevation transition
-  window.addEventListener("scroll", () => {
-    const bar = document.getElementById("top-app-bar");
-    if (bar) {
-      bar.classList.toggle("top-app-bar--scrolled", window.scrollY > 8);
-    }
-  }, { passive: true });
+  window.addEventListener(
+    "scroll",
+    () => {
+      const bar = document.getElementById("top-app-bar");
+      if (bar) {
+        bar.classList.toggle("top-app-bar--scrolled", window.scrollY > 8);
+      }
+    },
+    { passive: true }
+  );
 }
 
 hydrateStaticIcons();
