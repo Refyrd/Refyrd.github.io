@@ -74,7 +74,6 @@ function createDefaultState() {
     shaderSearch: "",
     modCategories: [],
     modSearch: "",
-    onlyCompatible: true,
     onlySelected: false,
     totalRamGb: 16,
     shadersEnabled: false,
@@ -213,7 +212,15 @@ function slugifyPackName(name) {
 }
 
 function getComputed() {
-  state.selectedModIds = enforceRequiredMods(state.selectedModIds, state.versionId, state.loaderId, runtime.mods);
+  state.selectedModIds = enforceRequiredMods(
+    state.selectedModIds.filter((id) => {
+      const mod = runtime.mods.find((m) => m.id === id);
+      return mod && isModCompatible(mod, state.versionId, state.loaderId);
+    }),
+    state.versionId,
+    state.loaderId,
+    runtime.mods
+  );
   const calc = calculateRamRecommendation({
     versionId: state.versionId,
     loaderId: state.loaderId,
@@ -946,12 +953,6 @@ function bindEvents() {
       return;
     }
 
-    if (event.target.closest("#toggle-compatible")) {
-      state.onlyCompatible = !state.onlyCompatible;
-      render();
-      return;
-    }
-
     if (event.target.closest("#toggle-selected")) {
       state.onlySelected = !state.onlySelected;
       render();
@@ -996,15 +997,6 @@ function bindEvents() {
       runtime.exportReport = null;
       render();
       showSnackbar("Добавлены базовые моды оптимизации и удобства");
-      return;
-    }
-
-    if (event.target.closest("#btn-prune-incompatible")) {
-      const { calc } = getComputed();
-      state.selectedModIds = calc.compatibleMods.map((m) => m.id);
-      runtime.exportReport = null;
-      render();
-      showSnackbar("Неподходящие моды убраны");
       return;
     }
 

@@ -842,11 +842,6 @@ select:disabled {
   border-color: var(--md-sys-color-primary);
 }
 
-.mod-card--incompatible {
-  opacity: 0.62;
-  border-style: dashed;
-}
-
 .mod-card--required {
   cursor: default;
   border-color: var(--md-sys-color-primary);

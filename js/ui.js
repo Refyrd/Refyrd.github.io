@@ -357,16 +357,16 @@ export function renderModsView(state, calc, runtime) {
   const allMods = runtime.mods;
 
   const requiredMods = allMods.filter((m) => isModRequired(m, state.versionId, state.loaderId));
-  const optionalStubs = allMods.filter((m) => !isModRequired(m, state.versionId, state.loaderId));
+  const compatibleMods = allMods.filter(
+    (m) => !isModRequired(m, state.versionId, state.loaderId) && isModCompatible(m, state.versionId, state.loaderId)
+  );
 
   const categoryCounts = {};
   for (const cat of MOD_CATEGORIES) {
-    categoryCounts[cat.id] = optionalStubs.filter(
-      (m) => m.category === cat.id && (!state.onlyCompatible || isModCompatible(m, state.versionId, state.loaderId))
-    ).length;
+    categoryCounts[cat.id] = compatibleMods.filter((m) => m.category === cat.id).length;
   }
 
-  const allCount = optionalStubs.filter((m) => !state.onlyCompatible || isModCompatible(m, state.versionId, state.loaderId)).length;
+  const allCount = compatibleMods.length;
   const allSelected = activeCategories.length === 0;
 
   const categoryChips = [
@@ -389,9 +389,8 @@ export function renderModsView(state, calc, runtime) {
 
   const visibleCategoryIds = activeCategories.length > 0 ? activeCategories : MOD_CATEGORIES.map((c) => c.id);
 
-  const filteredMods = optionalStubs.filter((mod) => {
+  const filteredMods = compatibleMods.filter((mod) => {
     if (!visibleCategoryIds.includes(mod.category)) return false;
-    if (state.onlyCompatible && !isModCompatible(mod, state.versionId, state.loaderId)) return false;
     if (state.onlySelected && !state.selectedModIds.includes(mod.id)) return false;
     if (query) {
       const meta = getCategoryMeta(mod.category);
@@ -447,7 +446,6 @@ export function renderModsView(state, calc, runtime) {
 
   const renderModCard = (mod) => {
     const selected = state.selectedModIds.includes(mod.id);
-    const compatible = isModCompatible(mod, state.versionId, state.loaderId);
     const ramInfo = formatFriendlyRamImpact(mod.ramImpactMb);
     const tierBadge =
       mod.tier === "recommended"
@@ -458,7 +456,7 @@ export function renderModsView(state, calc, runtime) {
     return `
       <button
         type="button"
-        class="mod-card md-state ${selected ? "mod-card--selected" : ""} ${compatible ? "" : "mod-card--incompatible"}"
+        class="mod-card md-state ${selected ? "mod-card--selected" : ""}"
         data-toggle-mod="${mod.id}"
         aria-pressed="${selected}"
       >
@@ -478,7 +476,6 @@ export function renderModsView(state, calc, runtime) {
         <div class="mod-card__meta">
           ${tierBadge}
           <span class="md-badge md-badge--${ramInfo.tone}">${escapeHtml(ramInfo.label)}</span>
-          ${compatible ? "" : `<span class="md-badge md-badge--error">Не подходит под ${escapeHtml(state.versionId)} / ${escapeHtml(calc.loader.name)}</span>`}
         </div>
       </button>
     `;
@@ -551,8 +548,6 @@ export function renderModsView(state, calc, runtime) {
         </div>
       `;
 
-  const incompatibleSelected = calc.incompatibleMods.length;
-
   return `
     <div class="section-header">
       <div>
@@ -561,20 +556,6 @@ export function renderModsView(state, calc, runtime) {
       </div>
       <span class="md-badge md-badge--secondary">Выбрано: ${calc.compatibleMods.length}</span>
     </div>
-
-    ${
-      incompatibleSelected > 0
-        ? `
-          <div class="md-banner md-banner--warning">
-            ${icon("warning")}
-            <div class="row-between" style="flex: 1;">
-              <span>Есть ${incompatibleSelected} модов от другой версии или ядра. Они не учитываются в расчёте.</span>
-              <button type="button" class="md-btn md-btn--text md-btn--sm md-state" id="btn-prune-incompatible">Убрать лишние</button>
-            </div>
-          </div>
-        `
-        : ""
-    }
 
     <div class="md-card stack-md">
       <div class="mods-toolbar">
@@ -593,11 +574,6 @@ export function renderModsView(state, calc, runtime) {
               : ""
           }
         </div>
-
-        <button type="button" class="md-chip md-chip--pill md-state ${state.onlyCompatible ? "md-chip--selected" : ""}" id="toggle-compatible" aria-pressed="${state.onlyCompatible}">
-          ${state.onlyCompatible ? icon("check", "md-icon--sm") : ""}
-          <span>Только подходящие</span>
-        </button>
 
         <button type="button" class="md-chip md-chip--pill md-state ${state.onlySelected ? "md-chip--selected" : ""}" id="toggle-selected" aria-pressed="${state.onlySelected}">
           ${state.onlySelected ? icon("check", "md-icon--sm") : ""}
