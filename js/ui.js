@@ -1,7 +1,7 @@
 // Rendering helpers for the 5-step Material Design 3 wizard.
 
 import { icon } from "./icons.js";
-import { MC_VERSIONS, LOADERS, MOD_CATEGORIES, MOD_STUBS, SYSTEM_RAM_OPTIONS, JAVA_VERSIONS } from "./data.js";
+import { LOADERS, MOD_CATEGORIES, SYSTEM_RAM_OPTIONS, JAVA_VERSIONS } from "./data.js";
 import { isLoaderSupported, isModCompatible, isModRequired, formatGb } from "./calculator.js";
 
 export const STEPS = [
@@ -21,6 +21,16 @@ export function escapeHtml(value) {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
+}
+
+function renderModIcon(mod, small = false) {
+  const imgClass = small ? "mod-real-icon--sm" : "mod-real-icon";
+  const px = small ? 18 : 36;
+  const fallbackSize = small ? "md-icon--sm" : "";
+  if (mod.iconUrl) {
+    return `<img src="${escapeHtml(mod.iconUrl)}" alt="" width="${px}" height="${px}" loading="lazy" class="${imgClass}" onerror="this.hidden=true;this.nextElementSibling.hidden=false;" /><span class="mod-fallback-icon" hidden>${icon(mod.icon || "extension", fallbackSize)}</span>`;
+  }
+  return icon(mod.icon || "extension", fallbackSize);
 }
 
 function getCategoryMeta(categoryId) {
@@ -214,28 +224,53 @@ export function renderNameView(state) {
 
     <div class="md-banner md-banner--info">
       ${icon("info")}
-      <span>Сейчас сайт работает как оболочка с заглушками вместо модов, без подключения к API и без рекламы.</span>
+      <span>Версии, ядра, моды и иконки синхронизируются с Modrinth, Fabric, Quilt и Prism Meta. Без рекламы и лишнего.</span>
     </div>
 
     ${stepFooter({ prev: null, next: "platform", stepNumber: 1, nextLabel: "Дальше: версия и ядро" })}
   `;
 }
 
-// Step 2: Minecraft version and loader
-export function renderPlatformView(state, calc) {
-  const versionCards = MC_VERSIONS.map((ver) => {
-    const selected = state.versionId === ver.id;
-    return `
-      <button type="button" class="version-card md-state ${selected ? "version-card--selected" : ""}" data-version="${ver.id}" aria-pressed="${selected}">
-        <span class="version-card__number">${escapeHtml(ver.label)}</span>
-        <span class="version-card__meta">Java ${ver.java} · ${escapeHtml(ver.group)}</span>
-      </button>
-    `;
-  }).join("");
+// Step 2: Minecraft version and loader (live synced with APIs)
+export function renderPlatformView(state, calc, runtime) {
+  const allVersions = runtime.versions;
+  const versionQuery = state.versionSearch.trim().toLowerCase();
+
+  let shownVersions = allVersions;
+  if (versionQuery) {
+    shownVersions = allVersions.filter((v) => v.id.toLowerCase().includes(versionQuery) || v.group.toLowerCase().includes(versionQuery));
+  } else if (!state.showAllVersions) {
+    const popularSet = new Set(["26.4.1", "26.1.2", "1.21.11", "1.21.4", "1.21.1", "1.20.4", "1.20.1", "1.19.2", "1.18.2", "1.16.5", "1.12.2", "1.7.10"]);
+    const picked = allVersions.filter((v, idx) => idx < 6 || popularSet.has(v.id) || v.id === state.versionId);
+    shownVersions = picked.slice(0, 18);
+  }
+
+  const versionCards = shownVersions.length
+    ? shownVersions
+        .map((ver) => {
+          const selected = state.versionId === ver.id;
+          return `
+            <button type="button" class="version-card md-state ${selected ? "version-card--selected" : ""}" data-version="${escapeHtml(ver.id)}" aria-pressed="${selected}">
+              <span class="version-card__number">${escapeHtml(ver.label)}</span>
+              <span class="version-card__meta">Java ${ver.java} · ${escapeHtml(ver.group)}</span>
+            </button>
+          `;
+        })
+        .join("")
+    : `<div class="md-empty" style="grid-column: 1 / -1;"><div class="md-title-medium">Версия не найдена</div></div>`;
+
+  const syncNotice =
+    runtime.syncState === "loading"
+      ? `<div class="md-banner md-banner--info">${icon("info")}<span>Загружаем свежий список версий и поддерживаемых ядер...</span></div>`
+      : runtime.syncState === "error"
+        ? `<div class="md-banner md-banner--warning">${icon("warning")}<div class="row-between" style="flex: 1;"><span>Не удалось связаться с API (${escapeHtml(runtime.syncError || "офлайн")}). Показан локальный список.</span><button type="button" class="md-btn md-btn--text md-btn--sm md-state" id="btn-retry-sync">Повторить</button></div></div>`
+        : "";
 
   const loaderCards = LOADERS.map((loader) => {
-    const supported = isLoaderSupported(state.versionId, loader.id);
+    const supported = isLoaderSupported(state.versionId, loader.id, allVersions);
     const selected = state.loaderId === loader.id;
+    const exactVer = calc.version.loaderVersions?.[loader.id];
+    const verBadge = exactVer ? `v${escapeHtml(exactVer)}` : `~${loader.overheadMb} МБ`;
     return `
       <button
         type="button"
@@ -250,8 +285,8 @@ export function renderPlatformView(state, calc) {
             !supported
               ? `<span class="md-badge md-badge--error">Нет для ${escapeHtml(state.versionId)}</span>`
               : selected
-                ? `<span class="md-badge md-badge--primary">${icon("check", "md-icon--sm")} Выбрано</span>`
-                : `<span class="md-badge md-badge--neutral">~${loader.overheadMb} МБ</span>`
+                ? `<span class="md-badge md-badge--primary">${icon("check", "md-icon--sm")} ${verBadge}</span>`
+                : `<span class="md-badge md-badge--neutral">${verBadge}</span>`
           }
         </div>
         <p class="loader-card__desc">${escapeHtml(loader.note)}</p>
@@ -263,9 +298,12 @@ export function renderPlatformView(state, calc) {
     <div class="section-header">
       <div>
         <h1 class="md-headline-medium" id="heading-platform" style="margin: 0;">2. Версия Minecraft и ядро</h1>
-        <p class="md-body-large">Выберите версию игры и загрузчик, на котором будет запускаться сборка.</p>
+        <p class="md-body-large">Выберите версию игры и загрузчик. Доступные ядра проверяются автоматически.</p>
       </div>
+      <span class="md-badge md-badge--secondary">Релизов: ${allVersions.length}</span>
     </div>
+
+    ${syncNotice}
 
     <div class="md-card stack-md">
       <div class="row-between">
@@ -275,6 +313,24 @@ export function renderPlatformView(state, calc) {
         </div>
         <span class="md-badge md-badge--primary">Выбрано: ${escapeHtml(calc.version.label)} · Java ${calc.version.java}</span>
       </div>
+
+      <div class="mods-toolbar">
+        <div class="md-search">
+          <span class="md-search__icon">${icon("search")}</span>
+          <input
+            type="search"
+            id="input-version-search"
+            class="md-search__input"
+            placeholder="Найти версию, например 26.4.1 или 1.21.11..."
+            value="${escapeHtml(state.versionSearch)}"
+          />
+        </div>
+        <button type="button" class="md-chip md-chip--pill md-state ${state.showAllVersions ? "md-chip--selected" : ""}" id="toggle-all-versions" aria-pressed="${state.showAllVersions}">
+          ${state.showAllVersions ? icon("check", "md-icon--sm") : ""}
+          <span>Все релизы (${allVersions.length})</span>
+        </button>
+      </div>
+
       <div class="version-grid">${versionCards}</div>
     </div>
 
@@ -292,13 +348,14 @@ export function renderPlatformView(state, calc) {
   `;
 }
 
-// Step 3: Mods grouped inside bordered category enclosures
-export function renderModsView(state, calc) {
+// Step 3: Mods grouped inside bordered category enclosures with real Modrinth icons and search
+export function renderModsView(state, calc, runtime) {
   const query = state.modSearch.trim().toLowerCase();
   const activeCategories = Array.isArray(state.modCategories) ? state.modCategories : [];
+  const allMods = runtime.mods;
 
-  const requiredMods = MOD_STUBS.filter((m) => isModRequired(m, state.versionId, state.loaderId));
-  const optionalStubs = MOD_STUBS.filter((m) => !isModRequired(m, state.versionId, state.loaderId));
+  const requiredMods = allMods.filter((m) => isModRequired(m, state.versionId, state.loaderId));
+  const optionalStubs = allMods.filter((m) => !isModRequired(m, state.versionId, state.loaderId));
 
   const categoryCounts = {};
   for (const cat of MOD_CATEGORIES) {
@@ -364,7 +421,7 @@ export function renderModsView(state, calc) {
                   <div>
                     <div class="mod-card__top">
                       <div class="mod-card__head">
-                        <span class="mod-card__icon">${icon(mod.icon || "extension")}</span>
+                        <span class="mod-card__icon">${renderModIcon(mod)}</span>
                         <div style="min-width: 0;">
                           <h3 class="mod-card__title">${escapeHtml(mod.name)}</h3>
                           <span class="md-body-small" style="color: var(--md-sys-color-on-primary-container); opacity: 0.85;">${escapeHtml(mod.side)}</span>
@@ -406,7 +463,7 @@ export function renderModsView(state, calc) {
               <div>
                 <div class="mod-card__top">
                   <div class="mod-card__head">
-                    <span class="mod-card__icon">${icon(mod.icon || "extension")}</span>
+                    <span class="mod-card__icon">${renderModIcon(mod)}</span>
                     <div style="min-width: 0;">
                       <h3 class="mod-card__title">${escapeHtml(mod.name)}</h3>
                       <span class="md-body-small" style="color: var(--md-sys-color-on-surface-variant);">${escapeHtml(mod.side)}</span>
@@ -462,7 +519,7 @@ export function renderModsView(state, calc) {
     <div class="section-header">
       <div>
         <h1 class="md-headline-medium" id="heading-mods" style="margin: 0;">3. Какие моды добавить?</h1>
-        <p class="md-body-large">Моды разделены по блокам: оптимизация, удобство и визуал. Это заглушки для расчёта памяти.</p>
+        <p class="md-body-large">Моды и их иконки синхронизируются с Modrinth и разделены на оптимизацию, удобство и визуал.</p>
       </div>
       <span class="md-badge md-badge--secondary">Выбрано: ${calc.compatibleMods.length}</span>
     </div>
@@ -517,6 +574,22 @@ export function renderModsView(state, calc) {
           <button type="button" class="md-btn md-btn--text md-btn--sm md-state" id="btn-clear-mods">Очистить</button>
         </div>
       </div>
+
+      ${
+        state.modSearch.trim().length >= 2
+          ? `<div class="row-between" style="padding: 10px 14px; border-radius: var(--md-sys-shape-corner-medium); background: var(--md-sys-color-surface-container);">
+              <span class="md-body-small" style="color: var(--md-sys-color-on-surface-variant);">
+                ${runtime.searchBusy ? "Ищем совместимые моды на Modrinth..." : `Не нашли «${escapeHtml(state.modSearch.trim())}» в базовом списке?`}
+              </span>
+              <button type="button" class="md-btn md-btn--tonal md-btn--sm md-state" id="btn-modrinth-search" ${runtime.searchBusy ? "disabled" : ""}>
+                ${icon("search", "md-icon--sm")}
+                <span>Найти на Modrinth</span>
+              </button>
+            </div>`
+          : ""
+      }
+
+      ${runtime.searchError ? `<div class="md-banner md-banner--warning">${icon("warning")}<span>${escapeHtml(runtime.searchError)}</span></div>` : ""}
 
       ${requiredHtml}
       ${modsArea}
@@ -727,8 +800,8 @@ export function renderMemoryView(state, calc) {
   `;
 }
 
-// Step 5: Best Java arguments and final summary
-export function renderJavaResultView(state, calc, jvmProfiles) {
+// Step 5: Best Java arguments, .mrpack download, and final summary
+export function renderJavaResultView(state, calc, jvmProfiles, runtime) {
   const activeJava = state.selectedJavaVersion || calc.version.java;
   const activeProfile = jvmProfiles.find((p) => p.id === state.selectedJvmProfileId) || jvmProfiles[0];
   const javaTooOld = activeJava < calc.version.java;
@@ -825,7 +898,7 @@ export function renderJavaResultView(state, calc, jvmProfiles) {
                 .map(
                   (m) => `
                     <span class="mod-chip-item">
-                      ${icon(m.icon || "extension", "md-icon--sm")}
+                      ${renderModIcon(m, true)}
                       <span>${escapeHtml(m.name)}</span>
                     </span>
                   `
@@ -853,11 +926,26 @@ export function renderJavaResultView(state, calc, jvmProfiles) {
           <span class="md-label-medium" style="opacity: 0.85;">Сборка готова</span>
           <h2 class="md-headline-small" style="margin: 2px 0 0;">${escapeHtml(state.packName || "Без названия")}</h2>
         </div>
-        <button type="button" class="md-btn md-btn--filled md-state" data-action="copy-active-jvm">
-          ${icon("copy", "md-icon--sm")}
-          <span>Копировать аргументы</span>
-        </button>
+        <div class="row-wrap">
+          <button type="button" class="md-btn md-btn--filled md-state" data-action="download-mrpack" ${runtime.exportBusy ? "disabled" : ""}>
+            ${icon("download", "md-icon--sm")}
+            <span>${runtime.exportBusy ? escapeHtml(runtime.exportStatus || "Сборка .mrpack...") : "Скачать .mrpack"}</span>
+          </button>
+          <button type="button" class="md-btn md-btn--tonal md-state" data-action="copy-active-jvm">
+            ${icon("copy", "md-icon--sm")}
+            <span>Копировать JVM</span>
+          </button>
+        </div>
       </div>
+
+      ${
+        runtime.exportReport
+          ? `<div class="md-banner ${runtime.exportReport.tone}">
+              ${icon(runtime.exportReport.tone === "md-banner--error" || runtime.exportReport.tone === "md-banner--warning" ? "warning" : "info")}
+              <span>${escapeHtml(runtime.exportReport.message)}</span>
+            </div>`
+          : ""
+      }
 
       <div class="result-hero__stats">
         <div class="result-pill">

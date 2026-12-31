@@ -866,7 +866,36 @@ select:disabled {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
   flex-shrink: 0;
+}
+
+.mod-real-icon {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.mod-real-icon--sm {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  object-fit: cover;
+  display: block;
+  flex-shrink: 0;
+}
+
+.mod-fallback-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
+
+.mod-fallback-icon[hidden],
+.mod-real-icon[hidden] {
+  display: none;
 }
 
 .mod-card--selected .mod-card__icon {

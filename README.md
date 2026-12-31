@@ -1,25 +1,25 @@
 # Refyrd.github.io
 
-Static web application shell for configuring Minecraft modpacks, built with Material Design 3 guidelines (`https://m3.material.io/`) and `Google Sans` typography.
+Static web application for building Minecraft modpacks, following Material Design 3 guidelines (`https://m3.material.io/`) and `Google Sans` typography.
 
 Russian documentation is available in [README-RU.md](README-RU.md).
 
-## Current Status
-
-Frontend prototype without external API calls. All mods are local placeholder stubs intended for checking the interface, RAM estimation, and JVM argument selection before connecting Modrinth or CurseForge APIs.
-
 ## Features
 
+- Live synchronization (no API key or backend required, with automatic offline fallback):
+  - Minecraft release list from Modrinth `tag/game_version`.
+  - Exact loader availability and versions from Fabric Meta, Quilt Meta, and Prism Launcher Meta (`Fabric`, `NeoForge`, `Forge`, `Quilt`).
+  - Real mod metadata, icons, and exact version compatibility from Modrinth API (`21` curated lightweight, server-safe mods plus live Modrinth search).
 - Centered 5-step guided wizard with no right sidebar or ads:
-  1. Modpack name, optional author/description, quick name options, and topic toggle buttons (`Оптимизация`, `Удобство`, `Визуал`) that filter Step 3.
-  2. Minecraft version and loader selection (`Fabric`, `NeoForge`, `Forge`, `Quilt`) with compatibility checks.
-  3. Lightweight, server-safe stub mod catalog grouped into separate bordered category blocks (`Оптимизация`, `Удобство`, `Визуал`) with an icon beside every mod. Cheat-adjacent utilities and heavy content packs are excluded.
+  1. Modpack name, optional author/description, quick name options, and topic toggle buttons (`Оптимизация`, `Удобство`, `Визуал`).
+  2. Live-synced Minecraft version picker (with search and all-releases toggle) and loader cards showing exact compatible loader versions.
+  3. Curated server-safe mod catalog grouped into bordered category blocks (`Оптимизация`, `Удобство`, `Визуал`), real Modrinth icons with SVG fallback, live Modrinth search, and mandatory locked `Fabric API` pinned first on Fabric.
   4. System RAM slider with Windows 11 lookup tip, shader/HD/LAN toggles, realistic RAM recommendations (including extra memory for chunk-cache mods such as `Bobby`), and optional manual `-Xmx` override.
-  5. Result summary, launcher setup instructions, universal G1GC flags, and a Java version selector (`Java 8`, `Java 17`, `Java 21`, `Java 25`, omitting obsolete `-XX:+ZGenerational` on Java 25).
+  5. Result summary, `.mrpack` download (pure-JS ZIP archive with `modrinth.index.json`, SHA-1/SHA-512 hashes, exact loader version, and automatic required dependencies), Java version selector (`8`, `17`, `21`, `25`), and JVM profiles ordered by universality (omitting obsolete `-XX:+ZGenerational` on Java 24/25).
 - Top-left brand link (`Refyrd.github.io`) pointing to the GitHub repository.
 - Typography set entirely in `Google Sans` (Cyrillic and Latin).
 - Persistent draft storage in `localStorage`.
-- Export options: copy JVM flags, copy Markdown summary, or download JSON draft.
+- Export options: `.mrpack`, copy JVM flags, copy Markdown summary, or download JSON draft.
 - Material Design 3 light and dark themes with adaptive Navigation Rail (desktop) and Bottom Navigation Bar (mobile).
 
 ## Project Structure
@@ -32,9 +32,11 @@ Frontend prototype without external API calls. All mods are local placeholder st
 │   ├── components.css  # M3 UI components
 │   └── layout.css      # Adaptive 2-column shell, stepper, mod groups
 ├── js/
-│   ├── data.js         # Versions, loaders, categories, stub mods
+│   ├── data.js         # Curated Modrinth slugs and offline fallback catalog
+│   ├── api.js          # Modrinth / Fabric / Quilt / Prism Meta sync and .mrpack index builder
+│   ├── zip.js          # Zero-dependency pure-JS ZIP (STORE) archive builder
 │   ├── calculator.js   # Compatibility, realistic RAM estimation, JVM profiles
-│   ├── icons.js        # Inline Material-style SVG icons
+│   ├── icons.js        # Inline Material-style SVG icons and fallbacks
 │   ├── ui.js           # Step renderers
 │   └── app.js          # State management, persistence, events, export
 ├── todo.md             # Project task list

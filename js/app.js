@@ -1,7 +1,7 @@
-// Application state, 5-step wizard navigation, localStorage persistence, and exports.
+// Application state, live API sync, 5-step wizard navigation, persistence, and .mrpack export.
 
 import { icon } from "./icons.js";
-import { DEFAULT_MOD_IDS, SYSTEM_RAM_OPTIONS, MOD_STUBS, JAVA_VERSIONS } from "./data.js";
+import { MC_VERSIONS, MOD_STUBS, DEFAULT_MOD_IDS, SYSTEM_RAM_OPTIONS, JAVA_VERSIONS } from "./data.js";
 import {
   isLoaderSupported,
   isModCompatible,
@@ -13,6 +13,13 @@ import {
   formatGb
 } from "./calculator.js";
 import {
+  syncVersionsAndLoaders,
+  fetchCuratedModMetadata,
+  searchModrinthMods,
+  buildMrpackIndex
+} from "./api.js";
+import { createZipBlob } from "./zip.js";
+import {
   STEPS,
   renderStepper,
   renderNameView,
@@ -22,15 +29,21 @@ import {
   renderJavaResultView
 } from "./ui.js";
 
-const STORAGE_KEY = "mc_pack_builder_v4";
+const STORAGE_KEY = "mc_pack_builder_v5";
 const THEME_KEY = "mc_pack_builder_theme";
 const VALID_VIEWS = new Set(STEPS.map((s) => s.id));
 const VALID_CATEGORIES = new Set(["optimization", "qol", "visual"]);
 
-const LEGACY_VIEW_MAP = {
-  general: "name",
-  runtime: "memory",
-  summary: "java"
+const runtime = {
+  versions: [...MC_VERSIONS],
+  mods: [...MOD_STUBS],
+  syncState: "loading",
+  syncError: "",
+  searchBusy: false,
+  searchError: "",
+  exportBusy: false,
+  exportStatus: "",
+  exportReport: null
 };
 
 function createDefaultState() {
@@ -40,7 +53,9 @@ function createDefaultState() {
     packName: "Vanilla Clean",
     packAuthor: "",
     packDescription: "Лёгкая сборка для оптимизации, удобства и аккуратного визуала.",
-    versionId: "1.21.1",
+    versionId: "1.21.4",
+    versionSearch: "",
+    showAllVersions: false,
     loaderId: "fabric",
     selectedModIds: [...DEFAULT_MOD_IDS],
     modCategories: [],
@@ -59,30 +74,24 @@ function createDefaultState() {
 
 function loadState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("mc_pack_builder_v3");
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("mc_pack_builder_v4");
     if (!raw) return createDefaultState();
     const parsed = JSON.parse(raw);
     const merged = { ...createDefaultState(), ...parsed };
-    if (LEGACY_VIEW_MAP[merged.activeView]) {
-      merged.activeView = LEGACY_VIEW_MAP[merged.activeView];
-    }
     if (!VALID_VIEWS.has(merged.activeView)) merged.activeView = "name";
     if (!Array.isArray(merged.visitedSteps)) merged.visitedSteps = [merged.activeView];
-    const validModIds = new Set(MOD_STUBS.map((m) => m.id));
-    merged.selectedModIds = Array.isArray(merged.selectedModIds)
-      ? merged.selectedModIds.filter((id) => validModIds.has(id))
-      : [];
+    merged.selectedModIds = Array.isArray(merged.selectedModIds) ? merged.selectedModIds : [];
     merged.modCategories = Array.isArray(merged.modCategories)
       ? merged.modCategories.filter((c) => VALID_CATEGORIES.has(c))
       : [];
     if (!SYSTEM_RAM_OPTIONS.includes(merged.totalRamGb)) merged.totalRamGb = 16;
-    if (!isLoaderSupported(merged.versionId, merged.loaderId)) {
-      merged.loaderId = getVersionInfo(merged.versionId).loaders[0];
+    if (!isLoaderSupported(merged.versionId, merged.loaderId, runtime.versions)) {
+      merged.loaderId = getVersionInfo(merged.versionId, runtime.versions).loaders[0];
     }
     if (merged.selectedJavaVersion !== null && !JAVA_VERSIONS.includes(merged.selectedJavaVersion)) {
       merged.selectedJavaVersion = null;
     }
-    merged.selectedModIds = enforceRequiredMods(merged.selectedModIds, merged.versionId, merged.loaderId);
+    merged.selectedModIds = enforceRequiredMods(merged.selectedModIds, merged.versionId, merged.loaderId, runtime.mods);
     return merged;
   } catch {
     return createDefaultState();
@@ -93,7 +102,7 @@ function saveState() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
-    // Ignore storage errors in restricted environments
+    // Ignore storage quota errors in restricted modes
   }
 }
 
@@ -126,6 +135,21 @@ function applyTheme(theme) {
   }
 }
 
+function updateSyncBadge() {
+  const badge = document.getElementById("sync-status-badge");
+  if (!badge) return;
+  if (runtime.syncState === "loading") {
+    badge.className = "md-badge md-badge--tertiary top-app-bar__subtitle";
+    badge.textContent = "Синхронизация...";
+  } else if (runtime.syncState === "synced") {
+    badge.className = "md-badge md-badge--primary top-app-bar__subtitle";
+    badge.textContent = `Modrinth · ${runtime.versions.length} версий`;
+  } else {
+    badge.className = "md-badge md-badge--warning top-app-bar__subtitle";
+    badge.textContent = "Офлайн-режим";
+  }
+}
+
 let state = loadState();
 let currentTheme = loadInitialTheme();
 let snackbarTimer = null;
@@ -144,7 +168,7 @@ function showSnackbar(message) {
   if (snackbarTimer) clearTimeout(snackbarTimer);
   snackbarTimer = setTimeout(() => {
     el.classList.remove("md-snackbar--visible");
-  }, 2800);
+  }, 3000);
 }
 
 async function copyText(text, successMessage) {
@@ -167,8 +191,15 @@ async function copyText(text, successMessage) {
   }
 }
 
+function slugifyPackName(name) {
+  return (name || "modpack")
+    .toLowerCase()
+    .replace(/[^a-z0-9а-яё]+/gi, "-")
+    .replace(/^-|-$/g, "") || "modpack";
+}
+
 function getComputed() {
-  state.selectedModIds = enforceRequiredMods(state.selectedModIds, state.versionId, state.loaderId);
+  state.selectedModIds = enforceRequiredMods(state.selectedModIds, state.versionId, state.loaderId, runtime.mods);
   const calc = calculateRamRecommendation({
     versionId: state.versionId,
     loaderId: state.loaderId,
@@ -177,7 +208,9 @@ function getComputed() {
     shadersEnabled: state.shadersEnabled,
     hdTexturesEnabled: state.hdTexturesEnabled,
     localServerEnabled: state.localServerEnabled,
-    manualRamGb: state.manualRamGb
+    manualRamGb: state.manualRamGb,
+    versionsList: runtime.versions,
+    modsList: runtime.mods
   });
   const targetJava = state.selectedJavaVersion || calc.version.java;
   const jvmProfiles = buildJvmProfiles(calc, targetJava);
@@ -205,7 +238,7 @@ function buildMarkdownSummary(calc, jvmProfiles) {
     `- HD ресурспаки: ${state.hdTexturesEnabled ? "Да" : "Нет"}`,
     `- Локальный сервер / LAN: ${state.localServerEnabled ? "Да" : "Нет"}`,
     "",
-    `## Выбранные моды-заглушки (${calc.compatibleMods.length})`,
+    `## Выбранные моды (${calc.compatibleMods.length})`,
     ...(calc.compatibleMods.length ? calc.compatibleMods.map((m) => `- ${m.name}`) : ["- Нет выбранных модов"]),
     "",
     `## Аргументы Java (${profile.name})`,
@@ -216,13 +249,23 @@ function buildMarkdownSummary(calc, jvmProfiles) {
   return lines.filter((line) => line !== null).join("\n");
 }
 
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
 function exportDraftJson(calc, jvmProfiles) {
   const activeJava = state.selectedJavaVersion || calc.version.java;
   const profile = jvmProfiles.find((p) => p.id === state.selectedJvmProfileId) || jvmProfiles[0];
   const payload = {
     format: "mc-pack-builder-draft",
-    schemaVersion: 2,
-    isStubCatalog: true,
+    schemaVersion: 3,
     generatedAt: new Date().toISOString(),
     pack: {
       name: state.packName || "Untitled Modpack",
@@ -250,8 +293,10 @@ function exportDraftJson(calc, jvmProfiles) {
       selectedProfileName: profile.name,
       arguments: profile.args
     },
-    modsStub: calc.compatibleMods.map((m) => ({
+    mods: calc.compatibleMods.map((m) => ({
       id: m.id,
+      slug: m.slug || null,
+      projectId: m.projectId || null,
       name: m.name,
       category: m.category,
       ramImpactMb: m.ramImpactMb
@@ -259,20 +304,134 @@ function exportDraftJson(calc, jvmProfiles) {
   };
 
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  const slug =
-    (state.packName || "modpack")
-      .toLowerCase()
-      .replace(/[^a-z0-9а-яё]+/gi, "-")
-      .replace(/^-|-$/g, "") || "modpack";
-  a.href = url;
-  a.download = `${slug}-draft.json`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
+  downloadBlob(blob, `${slugifyPackName(state.packName)}-draft.json`);
   showSnackbar("JSON-черновик сохранён");
+}
+
+async function handleDownloadMrpack() {
+  if (runtime.exportBusy) return;
+  const { calc } = getComputed();
+  runtime.exportBusy = true;
+  runtime.exportStatus = "Получение версии ядра...";
+  runtime.exportReport = null;
+  render();
+
+  try {
+    const result = await buildMrpackIndex({
+      packName: state.packName || "Minecraft Modpack",
+      packDescription: state.packDescription || "",
+      versionId: calc.version.label,
+      loaderId: calc.loader.id,
+      versionInfo: calc.version,
+      selectedMods: calc.compatibleMods,
+      onProgress: (msg) => {
+        runtime.exportStatus = msg;
+        render();
+      }
+    });
+
+    const filename = `${slugifyPackName(state.packName)}.mrpack`;
+    const zipBlob = createZipBlob([
+      {
+        name: "modrinth.index.json",
+        content: JSON.stringify(result.index, null, 2)
+      }
+    ]);
+
+    downloadBlob(zipBlob, filename);
+
+    const parts = [
+      `Скачан ${filename}: ${result.filesCount} мод(ов)`,
+      `ядро ${calc.loader.name} ${result.loaderVersion}`
+    ];
+    if (result.addedDependencies.length) {
+      parts.push(`автоматически добавлено зависимостей: ${result.addedDependencies.length}`);
+    }
+    if (result.skippedMods.length) {
+      parts.push(`пропущено (нет файла для ${calc.version.label}): ${result.skippedMods.join(", ")}`);
+    }
+
+    runtime.exportReport = {
+      tone: result.skippedMods.length ? "md-banner--warning" : "md-banner--success",
+      message: `${parts.join(", ")}.`
+    };
+    showSnackbar(`Файл ${filename} готов`);
+  } catch (err) {
+    runtime.exportReport = {
+      tone: "md-banner--error",
+      message: `Не удалось собрать .mrpack: ${err?.message || "ошибка сети или API"}`
+    };
+    showSnackbar("Ошибка сборки .mrpack");
+  } finally {
+    runtime.exportBusy = false;
+    runtime.exportStatus = "";
+    render();
+  }
+}
+
+async function runLiveSync() {
+  runtime.syncState = "loading";
+  runtime.syncError = "";
+  updateSyncBadge();
+  render();
+
+  try {
+    const [versionsResult, modsResult] = await Promise.all([
+      syncVersionsAndLoaders(),
+      fetchCuratedModMetadata(MOD_STUBS)
+    ]);
+
+    runtime.versions = versionsResult.versions;
+
+    // Preserve any user-searched Modrinth mods already added during this session
+    const extraMods = runtime.mods.filter((m) => m.fromSearch);
+    runtime.mods = [...modsResult, ...extraMods];
+
+    if (!runtime.versions.some((v) => v.id === state.versionId)) {
+      state.versionId = runtime.versions[0].id;
+    }
+    if (!isLoaderSupported(state.versionId, state.loaderId, runtime.versions)) {
+      state.loaderId = getVersionInfo(state.versionId, runtime.versions).loaders[0];
+    }
+    state.selectedModIds = enforceRequiredMods(state.selectedModIds, state.versionId, state.loaderId, runtime.mods);
+
+    runtime.syncState = "synced";
+    runtime.syncError = "";
+  } catch (err) {
+    runtime.syncState = "error";
+    runtime.syncError = err?.name === "AbortError" ? "превышено время ожидания" : (err?.message || "ошибка сети");
+  } finally {
+    updateSyncBadge();
+    render();
+  }
+}
+
+async function handleModrinthSearch() {
+  const query = state.modSearch.trim();
+  if (query.length < 2 || runtime.searchBusy) return;
+  runtime.searchBusy = true;
+  runtime.searchError = "";
+  render();
+
+  try {
+    const hits = await searchModrinthMods(query, state.versionId, state.loaderId);
+    const existingSlugs = new Set(runtime.mods.map((m) => m.slug).filter(Boolean));
+    const existingIds = new Set(runtime.mods.map((m) => m.id));
+    let added = 0;
+    for (const hit of hits) {
+      if (existingIds.has(hit.id) || (hit.slug && existingSlugs.has(hit.slug))) continue;
+      runtime.mods.push(hit);
+      existingIds.add(hit.id);
+      if (hit.slug) existingSlugs.add(hit.slug);
+      added += 1;
+    }
+    showSnackbar(added > 0 ? `Добавлено из Modrinth: ${added}` : "Новых совместимых модов не найдено");
+  } catch (err) {
+    runtime.searchError = `Не удалось выполнить поиск Modrinth: ${err?.message || "ошибка сети"}`;
+  } finally {
+    runtime.searchBusy = false;
+    render();
+  }
 }
 
 function hydrateStaticIcons() {
@@ -326,13 +485,13 @@ function render(preserveFocus = null) {
   if (state.activeView === "name") {
     views.name.innerHTML = renderNameView(state);
   } else if (state.activeView === "platform") {
-    views.platform.innerHTML = renderPlatformView(state, calc);
+    views.platform.innerHTML = renderPlatformView(state, calc, runtime);
   } else if (state.activeView === "mods") {
-    views.mods.innerHTML = renderModsView(state, calc);
+    views.mods.innerHTML = renderModsView(state, calc, runtime);
   } else if (state.activeView === "memory") {
     views.memory.innerHTML = renderMemoryView(state, calc);
   } else if (state.activeView === "java") {
-    views.java.innerHTML = renderJavaResultView(state, calc, jvmProfiles);
+    views.java.innerHTML = renderJavaResultView(state, calc, jvmProfiles, runtime);
   }
 
   updateNavIndicators();
@@ -386,6 +545,8 @@ function handleAction(action) {
     copyText(buildMarkdownSummary(calc, jvmProfiles), "Сводка Markdown скопирована");
   } else if (action === "export-json") {
     exportDraftJson(calc, jvmProfiles);
+  } else if (action === "download-mrpack") {
+    handleDownloadMrpack();
   }
 }
 
@@ -409,10 +570,11 @@ function bindEvents() {
       const nextVersion = versionBtn.getAttribute("data-version");
       state.versionId = nextVersion;
       state.selectedJavaVersion = null;
-      if (!isLoaderSupported(nextVersion, state.loaderId)) {
-        state.loaderId = getVersionInfo(nextVersion).loaders[0];
+      runtime.exportReport = null;
+      if (!isLoaderSupported(nextVersion, state.loaderId, runtime.versions)) {
+        state.loaderId = getVersionInfo(nextVersion, runtime.versions).loaders[0];
       }
-      state.selectedModIds = enforceRequiredMods(state.selectedModIds, state.versionId, state.loaderId);
+      state.selectedModIds = enforceRequiredMods(state.selectedModIds, state.versionId, state.loaderId, runtime.mods);
       render();
       return;
     }
@@ -420,7 +582,8 @@ function bindEvents() {
     const loaderBtn = event.target.closest("[data-loader]");
     if (loaderBtn && !loaderBtn.disabled) {
       state.loaderId = loaderBtn.getAttribute("data-loader");
-      state.selectedModIds = enforceRequiredMods(state.selectedModIds, state.versionId, state.loaderId);
+      runtime.exportReport = null;
+      state.selectedModIds = enforceRequiredMods(state.selectedModIds, state.versionId, state.loaderId, runtime.mods);
       render();
       return;
     }
@@ -453,8 +616,9 @@ function bindEvents() {
     const modCard = event.target.closest("[data-toggle-mod]");
     if (modCard) {
       const modId = modCard.getAttribute("data-toggle-mod");
-      const mod = MOD_STUBS.find((m) => m.id === modId);
+      const mod = runtime.mods.find((m) => m.id === modId);
       if (mod && isModRequired(mod, state.versionId, state.loaderId)) return;
+      runtime.exportReport = null;
       if (state.selectedModIds.includes(modId)) {
         state.selectedModIds = state.selectedModIds.filter((id) => id !== modId);
       } else {
@@ -500,6 +664,22 @@ function bindEvents() {
       return;
     }
 
+    if (event.target.closest("#toggle-all-versions")) {
+      state.showAllVersions = !state.showAllVersions;
+      render();
+      return;
+    }
+
+    if (event.target.closest("#btn-retry-sync")) {
+      runLiveSync();
+      return;
+    }
+
+    if (event.target.closest("#btn-modrinth-search")) {
+      handleModrinthSearch();
+      return;
+    }
+
     if (event.target.closest("#toggle-compatible")) {
       state.onlyCompatible = !state.onlyCompatible;
       render();
@@ -514,6 +694,7 @@ function bindEvents() {
 
     if (event.target.closest("#btn-clear-search")) {
       state.modSearch = "";
+      runtime.searchError = "";
       render({ id: "input-mod-search", start: 0, end: 0 });
       return;
     }
@@ -522,12 +703,14 @@ function bindEvents() {
       state.modSearch = "";
       state.modCategories = [];
       state.onlySelected = false;
+      runtime.searchError = "";
       render();
       return;
     }
 
     if (event.target.closest("#btn-clear-mods")) {
-      state.selectedModIds = enforceRequiredMods([], state.versionId, state.loaderId);
+      state.selectedModIds = enforceRequiredMods([], state.versionId, state.loaderId, runtime.mods);
+      runtime.exportReport = null;
       render();
       showSnackbar(
         state.loaderId === "fabric"
@@ -538,12 +721,13 @@ function bindEvents() {
     }
 
     if (event.target.closest("#btn-select-recommended")) {
-      const compatibleAdditions = MOD_STUBS.filter(
-        (m) => DEFAULT_MOD_IDS.includes(m.id) && isModCompatible(m, state.versionId, state.loaderId)
-      ).map((m) => m.id);
-      const foamfix = MOD_STUBS.find((m) => m.id === "stub-foamfix" && isModCompatible(m, state.versionId, state.loaderId));
+      const compatibleAdditions = runtime.mods
+        .filter((m) => DEFAULT_MOD_IDS.includes(m.id) && isModCompatible(m, state.versionId, state.loaderId))
+        .map((m) => m.id);
+      const foamfix = runtime.mods.find((m) => m.id === "stub-foamfix" && isModCompatible(m, state.versionId, state.loaderId));
       if (foamfix) compatibleAdditions.push(foamfix.id);
       state.selectedModIds = [...new Set([...state.selectedModIds, ...compatibleAdditions])];
+      runtime.exportReport = null;
       render();
       showSnackbar("Добавлены базовые моды оптимизации и удобства");
       return;
@@ -552,6 +736,7 @@ function bindEvents() {
     if (event.target.closest("#btn-prune-incompatible")) {
       const { calc } = getComputed();
       state.selectedModIds = calc.compatibleMods.map((m) => m.id);
+      runtime.exportReport = null;
       render();
       showSnackbar("Неподходящие моды убраны");
       return;
@@ -585,6 +770,14 @@ function bindEvents() {
     if (target.id === "input-pack-desc") {
       state.packDescription = target.value;
       saveState();
+      return;
+    }
+
+    if (target.id === "input-version-search") {
+      const start = target.selectionStart;
+      const end = target.selectionEnd;
+      state.versionSearch = target.value;
+      render({ id: "input-version-search", start, end });
       return;
     }
 
@@ -634,6 +827,7 @@ function bindEvents() {
   document.getElementById("reset-cancel-btn").addEventListener("click", closeResetDialog);
   document.getElementById("reset-confirm-btn").addEventListener("click", () => {
     state = createDefaultState();
+    runtime.exportReport = null;
     closeResetDialog();
     render();
     showSnackbar("Сборка сброшена к настройкам по умолчанию");
@@ -662,3 +856,4 @@ hydrateStaticIcons();
 applyTheme(currentTheme);
 bindEvents();
 render();
+runLiveSync();
