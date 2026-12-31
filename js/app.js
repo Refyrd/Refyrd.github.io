@@ -136,13 +136,11 @@ function applyTheme(theme) {
   document.documentElement.setAttribute("data-theme", theme);
   const iconHtml = icon(theme === "dark" ? "sun" : "moon");
   const label = theme === "dark" ? "Включить светлую тему" : "Включить тёмную тему";
-  for (const id of ["topbar-theme-btn", "rail-theme-btn"]) {
-    const btn = document.getElementById(id);
-    if (btn) {
-      btn.innerHTML = iconHtml;
-      btn.setAttribute("aria-label", label);
-      btn.setAttribute("title", label);
-    }
+  const btn = document.getElementById("rail-theme-btn");
+  if (btn) {
+    btn.innerHTML = iconHtml;
+    btn.setAttribute("aria-label", label);
+    btn.setAttribute("title", label);
   }
   try {
     localStorage.setItem(THEME_KEY, theme);
@@ -1104,7 +1102,6 @@ function bindEvents() {
   });
 
   document.getElementById("topbar-copy-jvm").addEventListener("click", () => handleAction("copy-active-jvm"));
-  document.getElementById("topbar-theme-btn").addEventListener("click", toggleTheme);
   document.getElementById("rail-theme-btn").addEventListener("click", toggleTheme);
   document.getElementById("topbar-reset-btn").addEventListener("click", (e) => openResetDialog(e.currentTarget));
 
