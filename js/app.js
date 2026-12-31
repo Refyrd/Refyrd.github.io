@@ -85,7 +85,7 @@ function createDefaultState() {
     localServerEnabled: false,
     manualRamGb: null,
     selectedJavaVersion: null,
-    selectedJvmProfileId: "universal-g1gc"
+    selectedJvmProfileId: "universal-standard"
   };
 }
 

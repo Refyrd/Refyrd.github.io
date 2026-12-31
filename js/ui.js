@@ -1056,25 +1056,6 @@ export function renderJavaResultView(state, calc, jvmProfiles, runtime) {
     `;
   }).join("");
 
-  const powerPickId = activeJava >= 25 ? "zgc-modern" : activeJava >= 21 ? "zgc-gen" : activeJava >= 17 ? "shenandoah" : "aikar-g1gc";
-  const quickTierButtons = [
-    { id: "compact-low-ram", label: tr("Слабые ПК (экономия)", "Low-end (saver)"), hint: tr("4–8 ГБ ОЗУ", "4–8 GB RAM") },
-    { id: "universal-g1gc", label: tr("Любой / средний ПК", "Any / mid-range"), hint: tr("Универсально", "Universal") },
-    { id: "aikar-g1gc", label: tr("Тонкая настройка", "Fine-tuned"), hint: "Aikar G1GC" },
-    { id: powerPickId, label: tr("Мощные ПК", "High-end"), hint: activeJava >= 21 ? "ZGC" : activeJava >= 17 ? "Shenandoah" : "Aikar" }
-  ]
-    .filter((item, idx, arr) => arr.findIndex((x) => x.id === item.id) === idx)
-    .map((item) => {
-      const selected = state.selectedJvmProfileId === item.id;
-      return `
-        <button type="button" class="md-chip md-chip--pill md-state ${selected ? "md-chip--selected" : ""}" data-select-jvm="${item.id}" aria-pressed="${selected}">
-          ${selected ? icon("check", "md-icon--sm") : ""}
-          <span>${escapeHtml(item.label)}: ${escapeHtml(item.hint)}</span>
-        </button>
-      `;
-    })
-    .join("");
-
   const profileCards = jvmProfiles
     .map((profile) => {
       const active = state.selectedJvmProfileId === profile.id;
@@ -1266,15 +1247,14 @@ export function renderJavaResultView(state, calc, jvmProfiles, runtime) {
 
     <div class="stack-md">
       <div>
-        <h2 class="md-title-large" style="margin: 0;">${tr("Профили по универсальности", "Profiles by universality")}</h2>
+        <h2 class="md-title-large" style="margin: 0;">${tr("Аргументы Java", "Java arguments")}</h2>
         <p class="md-body-small" style="margin: 2px 0 0; color: var(--md-sys-color-on-surface-variant);">
           ${tr(
-            `Сначала идут универсальные и экономичные, ниже тонкая настройка и профили для мощных ПК. Сейчас выбран: ${escapeHtml(activeProfile.name)}.`,
-            `Universal and low-RAM options come first, followed by fine-tuned and high-end profiles. Active: ${escapeHtml(activeProfile.name)}.`
+            `Два универсальных варианта: для большинства ПК и для мощных систем. Сейчас выбран: ${escapeHtml(activeProfile.name)}.`,
+            `Two universal options: for most PCs and for high-end systems. Active: ${escapeHtml(activeProfile.name)}.`
           )}
         </p>
       </div>
-      <div class="md-chip-group" role="group" aria-label="${tr("Быстрый выбор профиля по мощности ПК", "Quick pick by PC tier")}">${quickTierButtons}</div>
       <div class="jvm-list">${profileCards}</div>
     </div>
 

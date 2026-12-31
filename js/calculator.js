@@ -212,214 +212,131 @@ function toJvmMemFlag(gb) {
 export function buildJvmProfiles(calc, javaVersionOverride = null) {
   const javaVersion = javaVersionOverride || calc.version.java;
   const xmx = toJvmMemFlag(calc.activeRamGb);
-  const xmsValue = calc.activeRamGb >= 4 ? calc.activeRamGb : Math.max(1, calc.activeRamGb / 2);
-  const xms = toJvmMemFlag(xmsValue);
-  const isLargeHeap = calc.activeRamGb >= 12;
+  const stdXms = toJvmMemFlag(
+    calc.totalRamGb <= 8 ? Math.max(1, roundToCleanGb(calc.activeRamGb * 512)) : calc.activeRamGb
+  );
 
-  const profiles = [];
-
-  // 1. Universal G1GC (safe across Java 8, 17, 21, and 25 without removed flags)
-  profiles.push({
-    id: "universal-g1gc",
-    name: tr("Универсальный G1GC", "Universal G1GC"),
-    badge: tr("Универсально", "Universal"),
+  const standardProfile = {
+    id: "universal-standard",
+    name: tr("Для большинства ПК (G1GC)", "For most PCs (G1GC)"),
+    badge: tr("Рекомендуется", "Recommended"),
     badgeTone: "primary",
-    audience: tr("Любой ПК: слабый, средний, мощный", "Any PC: low, mid, or high-end"),
+    audience: tr("Слабые и средние ПК (4–16 ГБ ОЗУ)", "Low and mid-range PCs (4–16 GB RAM)"),
     javaTag: "Java 8 / 17 / 21 / 25",
     summary: tr(
-      "Безопасные базовые флаги без экспериментальных и устаревших опций. Подойдёт всем, если не хочется разбираться.",
-      "Safe baseline flags without experimental or removed options. Good default for everyone."
+      "Универсальные безопасные флаги без устаревших опций. Подойдут почти для любого ПК и лаунчера.",
+      "Universal safe flags without removed options. Works well on almost any PC and launcher."
     ),
     notes: [
-      tr("Работает одинаково стабильно на Java 8, 17, 21 и 25 в любом лаунчере.", "Runs cleanly on Java 8, 17, 21, and 25 in any launcher."),
-      tr("Не использует удалённые опции вроде -XX:+ZGenerational или -XX:+UseConcMarkSweepGC.", "Avoids removed flags such as -XX:+ZGenerational or -XX:+UseConcMarkSweepGC."),
-      tr("Одинаковые -Xms и -Xmx снижают рывки от расширения памяти во время игры.", "Matching -Xms and -Xmx prevents heap-resize stutters while playing.")
+      tr("Стабильно работает на Java 8, 17, 21 и 25.", "Runs cleanly on Java 8, 17, 21, and 25."),
+      calc.totalRamGb <= 8
+        ? tr("Стартует с меньшего -Xms, чтобы оставить запас для Windows и фоновых программ.", "Starts with a smaller -Xms to leave room for the OS and background apps.")
+        : tr("Одинаковые -Xms и -Xmx уменьшают рывки от расширения памяти в игре.", "Matching -Xms and -Xmx prevents heap-resize stutters while playing.")
     ],
     args: [
-      `-Xms${xms}`,
+      `-Xms${stdXms}`,
       `-Xmx${xmx}`,
       "-XX:+UseG1GC",
       "-XX:+ParallelRefProcEnabled",
       "-XX:MaxGCPauseMillis=200",
       "-XX:+DisableExplicitGC"
     ].join(" ")
-  });
+  };
 
-  // 2. Lightweight / Memory-saving profile
-  const compactXms = toJvmMemFlag(Math.max(1, roundToCleanGb(calc.activeRamGb * 512)));
-  profiles.push({
-    id: "compact-low-ram",
-    name: tr("Экономный профиль", "Memory-saver profile"),
-    badge: tr("Экономия · слабые ПК", "Low-RAM · weak PCs"),
-    badgeTone: "neutral",
-    audience: tr("Слабые ПК и ноутбуки (4–8 ГБ ОЗУ)", "Low-end PCs and laptops (4–8 GB RAM)"),
-    javaTag: `Java ${javaVersion}`,
-    summary: tr(
-      "Стартует с меньшего -Xms без AlwaysPreTouch, чтобы экономить память для системы и фоновых программ.",
-      "Starts with a smaller -Xms without AlwaysPreTouch to leave more memory for the OS and background apps."
-    ),
-    notes: [
-      tr("Подходит, если параллельно открыты браузер, Discord или запись экрана.", "Best when keeping a browser, Discord, or recorder open."),
-      tr("Работает безопасно на любой версии Java.", "Safe on every Java version.")
-    ],
-    args: [
-      `-Xms${compactXms}`,
+  let powerArgs;
+  let powerName;
+  let powerSummary;
+  let powerNote;
+
+  if (javaVersion >= 25) {
+    powerName = tr("Для мощных ПК (ZGC)", "For high-end PCs (ZGC)");
+    powerSummary = tr(
+      "Поколенческий ZGC без устаревшего -XX:+ZGenerational: минимальные паузы и плавный кадр.",
+      "Generational ZGC without the removed -XX:+ZGenerational flag for minimal pauses."
+    );
+    powerNote = tr(
+      "В Java 24/25 поколенческий режим ZGC включён по умолчанию.",
+      "Generational ZGC is always enabled on Java 24/25."
+    );
+    powerArgs = [
+      `-Xms${xmx}`,
       `-Xmx${xmx}`,
-      "-XX:+UseG1GC",
-      "-XX:MaxGCPauseMillis=100",
+      "-XX:+UseZGC",
       "-XX:+DisableExplicitGC",
-      "-XX:G1ReservePercent=15"
-    ].join(" ")
-  });
-
-  // 3. Aikar's Flags (fine-tuned G1GC for mid/high PCs)
-  profiles.push({
-    id: "aikar-g1gc",
-    name: "Aikar's Flags (G1GC)",
-    badge: tr("Тонкая настройка · средние и мощные", "Fine-tuned · mid and high-end"),
-    badgeTone: "secondary",
-    audience: tr("Средние и мощные ПК (8–32 ГБ ОЗУ)", "Mid and high-end PCs (8–32 GB RAM)"),
-    javaTag: `Java ${javaVersion}`,
-    summary: isLargeHeap
-      ? tr("Расширенная настройка G1GC для выделения от 12 ГБ памяти.", "Extended G1GC tuning for heaps of 12 GB or larger.")
-      : tr("Тонкая настройка G1GC для ровного времени кадра на сборках с модами и шейдерами.", "Tuned G1GC for steady frame pacing on modded and shader setups."),
-    notes: [
-      tr("Использует -XX:+AlwaysPreTouch, чтобы заранее зарезервировать всю кучу.", "Uses -XX:+AlwaysPreTouch to reserve the full heap upfront."),
-      tr("Хорошо работает на Adoptium Temurin, Azul Zulu и GraalVM.", "Works well on Adoptium Temurin, Azul Zulu, and GraalVM.")
-    ],
-    args: [
-      `-Xms${xms}`,
+      "-XX:+AlwaysPreTouch"
+    ];
+  } else if (javaVersion >= 21) {
+    powerName = tr("Для мощных ПК (ZGC)", "For high-end PCs (ZGC)");
+    powerSummary = tr(
+      "Поколенческий ZGC для Java 21–22: минимум микрофризов при высокой прорисовке и шейдерах.",
+      "Generational ZGC for Java 21–22: fewer micro-stutters with shaders and high view distance."
+    );
+    powerNote = tr(
+      "Флаг -XX:+ZGenerational нужен только для Java 21–22 (на Java 24/25 выберите её выше).",
+      "-XX:+ZGenerational is only for Java 21–22 (switch to Java 25 above for Java 24/25)."
+    );
+    powerArgs = [
+      `-Xms${xmx}`,
+      `-Xmx${xmx}`,
+      "-XX:+UseZGC",
+      "-XX:+ZGenerational",
+      "-XX:+UnlockExperimentalVMOptions",
+      "-XX:+DisableExplicitGC",
+      "-XX:+AlwaysPreTouch"
+    ];
+  } else if (javaVersion >= 17) {
+    powerName = tr("Для мощных ПК (Shenandoah)", "For high-end PCs (Shenandoah)");
+    powerSummary = tr(
+      "Низкие паузы при генерации чанков и шейдерах на Java 17.",
+      "Low GC pauses during chunk generation and shaders on Java 17."
+    );
+    powerNote = tr(
+      "Есть в Adoptium Temurin, Liberica и Zulu.",
+      "Included in Adoptium Temurin, Liberica, and Zulu builds."
+    );
+    powerArgs = [
+      `-Xms${xmx}`,
+      `-Xmx${xmx}`,
+      "-XX:+UseShenandoahGC",
+      "-XX:ShenandoahGCHeuristics=adaptive",
+      "-XX:+DisableExplicitGC",
+      "-XX:+AlwaysPreTouch"
+    ];
+  } else {
+    powerName = tr("Для мощных ПК (G1GC)", "For high-end PCs (G1GC)");
+    powerSummary = tr(
+      "Заранее выделяет весь heap (-Xms = -Xmx и AlwaysPreTouch) для ровного FPS на Java 8.",
+      "Pre-touches the full heap (-Xms = -Xmx and AlwaysPreTouch) for steadier FPS on Java 8."
+    );
+    powerNote = tr(
+      "Безопасный профиль для старых версий Minecraft на Java 8.",
+      "Safe profile for older Minecraft versions on Java 8."
+    );
+    powerArgs = [
+      `-Xms${xmx}`,
       `-Xmx${xmx}`,
       "-XX:+UseG1GC",
       "-XX:+ParallelRefProcEnabled",
-      "-XX:MaxGCPauseMillis=200",
-      "-XX:+UnlockExperimentalVMOptions",
+      "-XX:MaxGCPauseMillis=100",
       "-XX:+DisableExplicitGC",
-      "-XX:+AlwaysPreTouch",
-      isLargeHeap ? "-XX:G1NewSizePercent=40" : "-XX:G1NewSizePercent=30",
-      isLargeHeap ? "-XX:G1MaxNewSizePercent=50" : "-XX:G1MaxNewSizePercent=40",
-      isLargeHeap ? "-XX:G1HeapRegionSize=16M" : "-XX:G1HeapRegionSize=8M",
-      isLargeHeap ? "-XX:G1ReservePercent=15" : "-XX:G1ReservePercent=20",
-      "-XX:G1HeapWastePercent=5",
-      "-XX:G1MixedGCCountTarget=4",
-      isLargeHeap ? "-XX:InitiatingHeapOccupancyPercent=20" : "-XX:InitiatingHeapOccupancyPercent=15",
-      "-XX:G1MixedGCLiveThresholdPercent=90",
-      "-XX:G1RSetUpdatingPauseTimePercent=5",
-      "-XX:SurvivorRatio=32",
-      "-XX:+PerfDisableSharedMem",
-      "-XX:MaxTenuringThreshold=1"
-    ].join(" ")
-  });
-
-  // 4. Shenandoah GC for Java 17, 21, and 25
-  if (javaVersion >= 17) {
-    profiles.push({
-      id: "shenandoah",
-      name: "Shenandoah GC",
-      badge: tr("Средние и мощные · плавность", "Mid and high-end · smooth"),
-      badgeTone: "secondary",
-      audience: tr("Средние и мощные ПК (12+ ГБ ОЗУ)", "Mid and high-end PCs (12+ GB RAM)"),
-      javaTag: `Java ${javaVersion}`,
-      summary: tr(
-        "Сглаживает микропаузы при генерации новых чанков, шейдерах и высокой прорисовке.",
-        "Smooths out pause spikes during chunk generation, shaders, and high render distance."
-      ),
-      notes: [
-        tr("Есть не во всех сборках Java (присутствует в Adoptium Temurin, Liberica, Zulu).", "Not included in all JVM builds (available in Adoptium Temurin, Liberica, Zulu)."),
-        tr("Хорошая альтернатива Aikar и ZGC для плавного кадра.", "Solid alternative to Aikar and ZGC for steady frame pacing.")
-      ],
-      args: [
-        `-Xms${xms}`,
-        `-Xmx${xmx}`,
-        "-XX:+UseShenandoahGC",
-        "-XX:ShenandoahGCHeuristics=adaptive",
-        "-XX:+DisableExplicitGC",
-        "-XX:+AlwaysPreTouch"
-      ].join(" ")
-    });
+      "-XX:+AlwaysPreTouch"
+    ];
   }
 
-  // 5. ZGC tailored to exact Java version (JEP 490 removed -XX:+ZGenerational in Java 24/25)
-  if (javaVersion >= 25) {
-    profiles.push({
-      id: "zgc-modern",
-      name: "ZGC (Java 24 / 25+)",
-      badge: tr("Мощные ПК · минимум пауз", "High-end · minimal pauses"),
-      badgeTone: "tertiary",
-      audience: tr("Мощные ПК (16–64 ГБ ОЗУ)", "High-end PCs (16–64 GB RAM)"),
-      javaTag: `Java ${javaVersion}`,
-      summary: tr(
-        "Современный поколенческий ZGC без устаревшего флага -XX:+ZGenerational.",
-        "Modern generational ZGC without the removed -XX:+ZGenerational flag."
-      ),
-      notes: [
-        tr("Начиная с Java 24 и 25 поколенческий режим включён всегда, флаг -XX:+ZGenerational удалён.", "Since Java 24/25 generational mode is always on and -XX:+ZGenerational was removed."),
-        tr("Хорош для 6+ ГБ RAM и плавной игры с шейдерами и высокой прорисовкой.", "Well suited for 6+ GB RAM with shaders and high render distance.")
-      ],
-      args: [
-        `-Xms${xms}`,
-        `-Xmx${xmx}`,
-        "-XX:+UseZGC",
-        "-XX:+DisableExplicitGC",
-        "-XX:+AlwaysPreTouch"
-      ].join(" ")
-    });
-  } else if (javaVersion >= 21) {
-    profiles.push({
-      id: "zgc-gen",
-      name: "Generational ZGC (Java 21)",
-      badge: tr("Мощные ПК · минимум пауз", "High-end · minimal pauses"),
-      badgeTone: "tertiary",
-      audience: tr("Мощные ПК (16–64 ГБ ОЗУ)", "High-end PCs (16–64 GB RAM)"),
-      javaTag: "Java 21",
-      summary: tr(
-        "Поколенческий ZGC для Java 21–22 (если используете Java 24/25, выберите её выше).",
-        "Generational ZGC for Java 21–22 (switch to Java 25 above if running Java 24/25)."
-      ),
-      notes: [
-        tr("Флаг -XX:+ZGenerational нужен только для Java 21–22. В Java 24/25 он устарел.", "-XX:+ZGenerational is only needed on Java 21–22 and was removed in Java 24/25."),
-        tr("Убирает микрофризы от сборки мусора при большом числе чанков.", "Reduces GC micro-stutters at high chunk counts.")
-      ],
-      args: [
-        `-Xms${xms}`,
-        `-Xmx${xmx}`,
-        "-XX:+UseZGC",
-        "-XX:+ZGenerational",
-        "-XX:+UnlockExperimentalVMOptions",
-        "-XX:+DisableExplicitGC",
-        "-XX:+AlwaysPreTouch"
-      ].join(" ")
-    });
-  }
+  const powerProfile = {
+    id: "universal-power",
+    name: powerName,
+    badge: tr("Мощные ПК", "High-end PCs"),
+    badgeTone: "tertiary",
+    audience: tr("Мощные ПК (16–64 ГБ ОЗУ)", "High-end PCs (16–64 GB RAM)"),
+    javaTag: `Java ${javaVersion}`,
+    summary: powerSummary,
+    notes: [
+      powerNote,
+      tr("Лучше всего подходит, когда памяти хватает с запасом.", "Best when your PC has plenty of spare memory.")
+    ],
+    args: powerArgs.join(" ")
+  };
 
-  // 6. Legacy CMS strictly for Java 8
-  if (javaVersion === 8) {
-    profiles.push({
-      id: "legacy-cms",
-      name: tr("Классический CMS (Java 8)", "Classic CMS (Java 8)"),
-      badge: tr("Старые версии · экономия", "Legacy · low-RAM"),
-      badgeTone: "tertiary",
-      audience: tr("Слабые и средние ПК (4–8 ГБ ОЗУ, 1.7.10–1.12.2)", "Low and mid PCs (4–8 GB RAM, 1.7.10–1.12.2)"),
-      javaTag: "Java 8",
-      summary: tr(
-        "Лёгкий профиль специально для старой Java 8 и Forge 1.7.10–1.12.2.",
-        "Lightweight profile specifically for Java 8 and Forge 1.7.10–1.12.2."
-      ),
-      notes: [
-        tr("Не запускается на Java 17, 21 и 25 (CMS полностью удалён).", "Will not start on Java 17, 21, or 25 (CMS was removed)."),
-        tr("Подходит для систем с 4–8 ГБ оперативной памяти.", "Good fit for 4–8 GB RAM systems.")
-      ],
-      args: [
-        `-Xms${toJvmMemFlag(Math.max(1, Math.min(2, calc.activeRamGb)))}`,
-        `-Xmx${xmx}`,
-        "-XX:+UseConcMarkSweepGC",
-        "-XX:+CMSParallelRemarkEnabled",
-        "-XX:-UseAdaptiveSizePolicy",
-        "-XX:+DisableExplicitGC",
-        "-Xmn128M"
-      ].join(" ")
-    });
-  }
-
-  return profiles;
+  return [standardProfile, powerProfile];
 }
