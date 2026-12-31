@@ -15,7 +15,7 @@ Frontend prototype without external API calls. All mods are local placeholder st
   2. Minecraft version and loader selection (`Fabric`, `NeoForge`, `Forge`, `Quilt`) with compatibility checks.
   3. Lightweight, server-safe stub mod catalog grouped into separate bordered category blocks (`Оптимизация`, `Удобство`, `Визуал`) with an icon beside every mod. Cheat-adjacent utilities and heavy content packs are excluded.
   4. System RAM slider with Windows 11 lookup tip, shader/HD/LAN toggles, realistic RAM recommendations (including extra memory for chunk-cache mods such as `Bobby`), and optional manual `-Xmx` override.
-  5. Result summary, launcher setup instructions, and multiple curated JVM argument profiles matched to `Java 8`, `Java 17`, or `Java 21`.
+  5. Result summary, launcher setup instructions, universal G1GC flags, and a Java version selector (`Java 8`, `Java 17`, `Java 21`, `Java 25`, omitting obsolete `-XX:+ZGenerational` on Java 25).
 - Top-left brand link (`Refyrd.github.io`) pointing to the GitHub repository.
 - Typography set entirely in `Google Sans` (Cyrillic and Latin).
 - Persistent draft storage in `localStorage`.

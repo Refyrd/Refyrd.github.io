@@ -63,6 +63,21 @@ export const MOD_CATEGORIES = [
 
 // Placeholder entries standing in for future Modrinth / CurseForge API results.
 export const MOD_STUBS = [
+  // Required base for Fabric (pinned first and locked when Fabric is selected)
+  {
+    id: "stub-fabric-api",
+    name: "Fabric API",
+    icon: "extension",
+    category: "qol",
+    summary: "Обязательная базовая библиотека для работы модов на Fabric. Нельзя отключить.",
+    ramImpactMb: 80,
+    loaders: ["fabric"],
+    minVersion: "1.16.5",
+    maxVersion: "1.21.4",
+    side: "Клиент/Сервер",
+    requiredForLoaders: ["fabric"]
+  },
+
   // Optimization
   {
     id: "stub-sodium",
@@ -150,18 +165,6 @@ export const MOD_STUBS = [
   },
 
   // Convenience (server-safe, no automation or radar)
-  {
-    id: "stub-fabric-api",
-    name: "Fabric API",
-    icon: "extension",
-    category: "qol",
-    summary: "Базовая библиотека, которая нужна большинству модов на Fabric.",
-    ramImpactMb: 80,
-    loaders: ["fabric"],
-    minVersion: "1.16.5",
-    maxVersion: "1.21.4",
-    side: "Клиент/Сервер"
-  },
   {
     id: "stub-modmenu",
     name: "Mod Menu",
@@ -334,3 +337,4 @@ export const DEFAULT_MOD_IDS = [
 ];
 
 export const SYSTEM_RAM_OPTIONS = [4, 6, 8, 12, 16, 24, 32, 48, 64];
+export const JAVA_VERSIONS = [8, 17, 21, 25];

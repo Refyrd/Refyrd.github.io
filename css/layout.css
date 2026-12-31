@@ -821,6 +821,28 @@ select:disabled {
   border-style: dashed;
 }
 
+.mod-card--required {
+  cursor: default;
+  border-color: var(--md-sys-color-primary);
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.mod-card--required .mod-card__icon {
+  background-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+
+.mod-card--required .mod-card__desc {
+  color: var(--md-sys-color-on-primary-container);
+  opacity: 0.9;
+}
+
+.mod-card--required:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
 .mod-card__top {
   display: flex;
   align-items: flex-start;

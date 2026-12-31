@@ -1,10 +1,12 @@
 // Application state, 5-step wizard navigation, localStorage persistence, and exports.
 
 import { icon } from "./icons.js";
-import { DEFAULT_MOD_IDS, SYSTEM_RAM_OPTIONS, MOD_STUBS } from "./data.js";
+import { DEFAULT_MOD_IDS, SYSTEM_RAM_OPTIONS, MOD_STUBS, JAVA_VERSIONS } from "./data.js";
 import {
   isLoaderSupported,
   isModCompatible,
+  isModRequired,
+  enforceRequiredMods,
   getVersionInfo,
   calculateRamRecommendation,
   buildJvmProfiles,
@@ -50,7 +52,8 @@ function createDefaultState() {
     hdTexturesEnabled: false,
     localServerEnabled: false,
     manualRamGb: null,
-    selectedJvmProfileId: "aikar-g1gc"
+    selectedJavaVersion: null,
+    selectedJvmProfileId: "universal-g1gc"
   };
 }
 
@@ -76,6 +79,10 @@ function loadState() {
     if (!isLoaderSupported(merged.versionId, merged.loaderId)) {
       merged.loaderId = getVersionInfo(merged.versionId).loaders[0];
     }
+    if (merged.selectedJavaVersion !== null && !JAVA_VERSIONS.includes(merged.selectedJavaVersion)) {
+      merged.selectedJavaVersion = null;
+    }
+    merged.selectedModIds = enforceRequiredMods(merged.selectedModIds, merged.versionId, merged.loaderId);
     return merged;
   } catch {
     return createDefaultState();
@@ -161,6 +168,7 @@ async function copyText(text, successMessage) {
 }
 
 function getComputed() {
+  state.selectedModIds = enforceRequiredMods(state.selectedModIds, state.versionId, state.loaderId);
   const calc = calculateRamRecommendation({
     versionId: state.versionId,
     loaderId: state.loaderId,
@@ -171,7 +179,8 @@ function getComputed() {
     localServerEnabled: state.localServerEnabled,
     manualRamGb: state.manualRamGb
   });
-  const jvmProfiles = buildJvmProfiles(calc);
+  const targetJava = state.selectedJavaVersion || calc.version.java;
+  const jvmProfiles = buildJvmProfiles(calc, targetJava);
   if (!jvmProfiles.some((p) => p.id === state.selectedJvmProfileId)) {
     state.selectedJvmProfileId = jvmProfiles[0].id;
   }
@@ -179,6 +188,7 @@ function getComputed() {
 }
 
 function buildMarkdownSummary(calc, jvmProfiles) {
+  const activeJava = state.selectedJavaVersion || calc.version.java;
   const profile = jvmProfiles.find((p) => p.id === state.selectedJvmProfileId) || jvmProfiles[0];
   const lines = [
     `# ${state.packName || "Minecraft Modpack"}`,
@@ -188,7 +198,7 @@ function buildMarkdownSummary(calc, jvmProfiles) {
     "## Конфигурация",
     `- Версия Minecraft: ${calc.version.label}`,
     `- Ядро: ${calc.loader.name}`,
-    `- Версия Java: Java ${calc.version.java}`,
+    `- Версия Java: Java ${activeJava}`,
     `- ОЗУ ПК: ${state.totalRamGb} ГБ`,
     `- Рекомендуемое выделение (-Xmx): ${formatGb(calc.activeRamGb)}`,
     `- Шейдеры: ${state.shadersEnabled ? "Да" : "Нет"}`,
@@ -207,6 +217,7 @@ function buildMarkdownSummary(calc, jvmProfiles) {
 }
 
 function exportDraftJson(calc, jvmProfiles) {
+  const activeJava = state.selectedJavaVersion || calc.version.java;
   const profile = jvmProfiles.find((p) => p.id === state.selectedJvmProfileId) || jvmProfiles[0];
   const payload = {
     format: "mc-pack-builder-draft",
@@ -219,7 +230,8 @@ function exportDraftJson(calc, jvmProfiles) {
       description: state.packDescription || undefined,
       minecraftVersion: calc.version.label,
       loader: calc.loader.id,
-      recommendedJava: calc.version.java
+      recommendedJava: calc.version.java,
+      selectedJava: activeJava
     },
     hardware: {
       totalRamGb: state.totalRamGb,
@@ -396,9 +408,11 @@ function bindEvents() {
     if (versionBtn) {
       const nextVersion = versionBtn.getAttribute("data-version");
       state.versionId = nextVersion;
+      state.selectedJavaVersion = null;
       if (!isLoaderSupported(nextVersion, state.loaderId)) {
         state.loaderId = getVersionInfo(nextVersion).loaders[0];
       }
+      state.selectedModIds = enforceRequiredMods(state.selectedModIds, state.versionId, state.loaderId);
       render();
       return;
     }
@@ -406,6 +420,14 @@ function bindEvents() {
     const loaderBtn = event.target.closest("[data-loader]");
     if (loaderBtn && !loaderBtn.disabled) {
       state.loaderId = loaderBtn.getAttribute("data-loader");
+      state.selectedModIds = enforceRequiredMods(state.selectedModIds, state.versionId, state.loaderId);
+      render();
+      return;
+    }
+
+    const javaVerBtn = event.target.closest("[data-java-version]");
+    if (javaVerBtn) {
+      state.selectedJavaVersion = Number(javaVerBtn.getAttribute("data-java-version"));
       render();
       return;
     }
@@ -431,6 +453,8 @@ function bindEvents() {
     const modCard = event.target.closest("[data-toggle-mod]");
     if (modCard) {
       const modId = modCard.getAttribute("data-toggle-mod");
+      const mod = MOD_STUBS.find((m) => m.id === modId);
+      if (mod && isModRequired(mod, state.versionId, state.loaderId)) return;
       if (state.selectedModIds.includes(modId)) {
         state.selectedModIds = state.selectedModIds.filter((id) => id !== modId);
       } else {
@@ -503,9 +527,13 @@ function bindEvents() {
     }
 
     if (event.target.closest("#btn-clear-mods")) {
-      state.selectedModIds = [];
+      state.selectedModIds = enforceRequiredMods([], state.versionId, state.loaderId);
       render();
-      showSnackbar("Список выбранных модов очищен");
+      showSnackbar(
+        state.loaderId === "fabric"
+          ? "Список очищен. Fabric API оставлен, он обязателен"
+          : "Список выбранных модов очищен"
+      );
       return;
     }
 

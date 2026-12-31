@@ -34,6 +34,20 @@ export function isModCompatible(mod, versionId, loaderId) {
   return true;
 }
 
+export function isModRequired(mod, versionId, loaderId) {
+  return Boolean(mod.requiredForLoaders?.includes(loaderId) && isModCompatible(mod, versionId, loaderId));
+}
+
+export function enforceRequiredMods(selectedIds, versionId, loaderId) {
+  const result = new Set(selectedIds);
+  for (const mod of MOD_STUBS) {
+    if (isModRequired(mod, versionId, loaderId)) {
+      result.add(mod.id);
+    }
+  }
+  return [...result];
+}
+
 export function getSelectedModsDetails(selectedIds, versionId, loaderId) {
   const compatible = [];
   const incompatible = [];
@@ -175,8 +189,8 @@ function toJvmMemFlag(gb) {
   return `${mb}M`;
 }
 
-export function buildJvmProfiles(calc) {
-  const javaVersion = calc.version.java;
+export function buildJvmProfiles(calc, javaVersionOverride = null) {
+  const javaVersion = javaVersionOverride || calc.version.java;
   const xmx = toJvmMemFlag(calc.activeRamGb);
   const xmsValue = calc.activeRamGb >= 4 ? calc.activeRamGb : Math.max(1, calc.activeRamGb / 2);
   const xms = toJvmMemFlag(xmsValue);
@@ -184,60 +198,99 @@ export function buildJvmProfiles(calc) {
 
   const profiles = [];
 
-  // 1. Aikar's Flags (Universal G1GC tuned for heap size & Java generation)
-  const aikarCommon = [
-    `-Xms${xms}`,
-    `-Xmx${xmx}`,
-    "-XX:+UseG1GC",
-    "-XX:+ParallelRefProcEnabled",
-    "-XX:MaxGCPauseMillis=200",
-    "-XX:+UnlockExperimentalVMOptions",
-    "-XX:+DisableExplicitGC",
-    "-XX:+AlwaysPreTouch",
-    isLargeHeap ? "-XX:G1NewSizePercent=40" : "-XX:G1NewSizePercent=30",
-    isLargeHeap ? "-XX:G1MaxNewSizePercent=50" : "-XX:G1MaxNewSizePercent=40",
-    isLargeHeap ? "-XX:G1HeapRegionSize=16M" : "-XX:G1HeapRegionSize=8M",
-    isLargeHeap ? "-XX:G1ReservePercent=15" : "-XX:G1ReservePercent=20",
-    "-XX:G1HeapWastePercent=5",
-    "-XX:G1MixedGCCountTarget=4",
-    isLargeHeap ? "-XX:InitiatingHeapOccupancyPercent=20" : "-XX:InitiatingHeapOccupancyPercent=15",
-    "-XX:G1MixedGCLiveThresholdPercent=90",
-    "-XX:G1RSetUpdatingPauseTimePercent=5",
-    "-XX:SurvivorRatio=32",
-    "-XX:+PerfDisableSharedMem",
-    "-XX:MaxTenuringThreshold=1"
-  ];
+  // 1. Universal G1GC (safe across Java 8, 17, 21, and 25 without removed flags)
+  profiles.push({
+    id: "universal-g1gc",
+    name: "Универсальный G1GC",
+    badge: "Подходит всем",
+    badgeTone: "primary",
+    javaTag: "Java 8 / 17 / 21 / 25",
+    summary: "Максимально совместимый профиль без экспериментальных и устаревших флагов.",
+    notes: [
+      "Работает одинаково стабильно на Java 8, 17, 21 и 25 в любом лаунчере.",
+      "Не использует удалённые опции вроде -XX:+ZGenerational или -XX:+UseConcMarkSweepGC.",
+      "Одинаковые -Xms и -Xmx снижают рывки от расширения памяти во время игры."
+    ],
+    args: [
+      `-Xms${xms}`,
+      `-Xmx${xmx}`,
+      "-XX:+UseG1GC",
+      "-XX:+ParallelRefProcEnabled",
+      "-XX:MaxGCPauseMillis=200",
+      "-XX:+DisableExplicitGC"
+    ].join(" ")
+  });
 
+  // 2. Aikar's Flags (tuned G1GC for heap size)
   profiles.push({
     id: "aikar-g1gc",
     name: "Aikar's Flags (G1GC)",
-    badge: "Рекомендуется",
-    badgeTone: "primary",
+    badge: "Тонкая настройка",
+    badgeTone: "secondary",
     javaTag: `Java ${javaVersion}`,
     summary: isLargeHeap
-      ? "Настройка G1GC для большого объёма памяти (от 12 ГБ) со стабильным временем кадра."
-      : "Проверенный универсальный профиль G1GC для большинства сборок и лаунчеров.",
+      ? "Расширенная настройка G1GC для выделения от 12 ГБ памяти."
+      : "Проверенный профиль G1GC для плавного времени кадра на большинстве сборок.",
     notes: [
-      "Хорошо балансирует плавность кадров и пропускную способность.",
-      "Работает на всех популярных JVM (Adoptium Temurin, Azul Zulu, GraalVM).",
-      "Одинаковые -Xms и -Xmx уменьшают рывки от расширения кучи во время игры."
+      "Использует -XX:+AlwaysPreTouch, чтобы заранее зарезервировать всю кучу.",
+      "Хорошо работает на Adoptium Temurin, Azul Zulu и GraalVM."
     ],
-    args: aikarCommon.join(" ")
+    args: [
+      `-Xms${xms}`,
+      `-Xmx${xmx}`,
+      "-XX:+UseG1GC",
+      "-XX:+ParallelRefProcEnabled",
+      "-XX:MaxGCPauseMillis=200",
+      "-XX:+UnlockExperimentalVMOptions",
+      "-XX:+DisableExplicitGC",
+      "-XX:+AlwaysPreTouch",
+      isLargeHeap ? "-XX:G1NewSizePercent=40" : "-XX:G1NewSizePercent=30",
+      isLargeHeap ? "-XX:G1MaxNewSizePercent=50" : "-XX:G1MaxNewSizePercent=40",
+      isLargeHeap ? "-XX:G1HeapRegionSize=16M" : "-XX:G1HeapRegionSize=8M",
+      isLargeHeap ? "-XX:G1ReservePercent=15" : "-XX:G1ReservePercent=20",
+      "-XX:G1HeapWastePercent=5",
+      "-XX:G1MixedGCCountTarget=4",
+      isLargeHeap ? "-XX:InitiatingHeapOccupancyPercent=20" : "-XX:InitiatingHeapOccupancyPercent=15",
+      "-XX:G1MixedGCLiveThresholdPercent=90",
+      "-XX:G1RSetUpdatingPauseTimePercent=5",
+      "-XX:SurvivorRatio=32",
+      "-XX:+PerfDisableSharedMem",
+      "-XX:MaxTenuringThreshold=1"
+    ].join(" ")
   });
 
-  // 2. Generational ZGC for Java 21+ (Minecraft 1.20.5+ / 1.21.x)
-  if (javaVersion >= 21) {
+  // 3. ZGC tailored to exact Java version (JEP 490 removed -XX:+ZGenerational in Java 24/25)
+  if (javaVersion >= 25) {
+    profiles.push({
+      id: "zgc-modern",
+      name: "ZGC (Java 24 / 25+)",
+      badge: "Низкие паузы",
+      badgeTone: "tertiary",
+      javaTag: `Java ${javaVersion}`,
+      summary: "Современный поколенческий ZGC без устаревшего флага -XX:+ZGenerational.",
+      notes: [
+        "Начиная с Java 24 и 25 поколенческий режим включён всегда, флаг -XX:+ZGenerational удалён.",
+        "Хорош для 6+ ГБ RAM и плавной игры с шейдерами или Bobby."
+      ],
+      args: [
+        `-Xms${xms}`,
+        `-Xmx${xmx}`,
+        "-XX:+UseZGC",
+        "-XX:+DisableExplicitGC",
+        "-XX:+AlwaysPreTouch"
+      ].join(" ")
+    });
+  } else if (javaVersion >= 21) {
     profiles.push({
       id: "zgc-gen",
-      name: "Generational ZGC",
-      badge: calc.activeRamGb >= 6 ? "Отлично для 6+ ГБ" : "Для современных ПК",
+      name: "Generational ZGC (Java 21)",
+      badge: calc.activeRamGb >= 6 ? "Отлично для 6+ ГБ" : "Низкие паузы",
       badgeTone: "tertiary",
-      javaTag: "Java 21+",
-      summary: "Современный сборщик мусора с ультра-низкими паузами для плавного FPS в тяжёлых сценах.",
+      javaTag: "Java 21",
+      summary: "Поколенческий ZGC для Java 21–22 (если используете Java 24/25, выберите её выше).",
       notes: [
-        "Практически убирает микрофризы от сборки мусора при большом числе чанков.",
-        "Требует чуть больше системного запаса памяти, чем G1GC.",
-        "Оптимально подходит для Minecraft 1.21+ на Fabric и NeoForge."
+        "Флаг -XX:+ZGenerational нужен только для Java 21–22. В Java 24/25 он устарел.",
+        "Убирает микрофризы от сборки мусора при большом числе чанков."
       ],
       args: [
         `-Xms${xms}`,
@@ -251,7 +304,7 @@ export function buildJvmProfiles(calc) {
     });
   }
 
-  // 3. Shenandoah GC for Java 17 & 21
+  // 4. Shenandoah GC for Java 17, 21, and 25
   if (javaVersion >= 17) {
     profiles.push({
       id: "shenandoah",
@@ -259,35 +312,34 @@ export function buildJvmProfiles(calc) {
       badge: "Низкие паузы",
       badgeTone: "secondary",
       javaTag: `Java ${javaVersion}`,
-      summary: "Альтернатива Aikar для сглаживания пиков задержек при генерации новых чанков.",
+      summary: "Альтернатива ZGC для сглаживания задержек при генерации новых чанков.",
       notes: [
-        "Поддерживается не всеми сборками Java (есть в Adoptium Temurin, Liberica, Zulu).",
-        "Удобен для сборок с высокой дальностью прорисовки и шейдерами."
+        "Есть не во всех сборках Java (присутствует в Adoptium Temurin, Liberica, Zulu).",
+        "Подходит для высокой дальности прорисовки и шейдеров."
       ],
       args: [
         `-Xms${xms}`,
         `-Xmx${xmx}`,
         "-XX:+UseShenandoahGC",
         "-XX:ShenandoahGCHeuristics=adaptive",
-        "-XX:+UnlockExperimentalVMOptions",
         "-XX:+DisableExplicitGC",
         "-XX:+AlwaysPreTouch"
       ].join(" ")
     });
   }
 
-  // 4. Legacy CMS for Java 8 (1.7.10 / 1.12.2 / 1.16.5)
+  // 5. Legacy CMS strictly for Java 8
   if (javaVersion === 8) {
     profiles.push({
       id: "legacy-cms",
       name: "Классический CMS (Java 8)",
-      badge: "Для старых сборок",
+      badge: "Только Java 8",
       badgeTone: "tertiary",
       javaTag: "Java 8",
-      summary: "Старый, но экономичный профиль специально для версий 1.7.10–1.12.2 на Forge.",
+      summary: "Старый, но лёгкий профиль специально для версий 1.7.10–1.12.2 на Forge.",
       notes: [
-        "Не используйте эти аргументы на Java 17 или Java 21 (флаг CMS удалён).",
-        "Хорошо ведёт себя на системах с 4–8 ГБ оперативной памяти."
+        "Не запускается на Java 17, 21 и 25 (CMS полностью удалён).",
+        "Подходит для систем с 4–8 ГБ оперативной памяти."
       ],
       args: [
         `-Xms${toJvmMemFlag(Math.max(1, Math.min(2, calc.activeRamGb)))}`,
@@ -301,7 +353,7 @@ export function buildJvmProfiles(calc) {
     });
   }
 
-  // 5. Lightweight / Memory-saving profile
+  // 6. Lightweight / Memory-saving profile
   const compactXms = toJvmMemFlag(Math.max(1, roundToCleanGb(calc.activeRamGb * 512)));
   profiles.push({
     id: "compact-low-ram",
@@ -309,11 +361,10 @@ export function buildJvmProfiles(calc) {
     badge: calc.totalRamGb <= 8 || calc.activeRamGb <= 4 ? "Для слабых ПК" : "Резервный",
     badgeTone: "neutral",
     javaTag: `Java ${javaVersion}`,
-    summary: "Минимальный набор флагов без AlwaysPreTouch, чтобы система не забирала лишнюю RAM сразу.",
+    summary: "Стартует с меньшего -Xms без AlwaysPreTouch, чтобы не забирать всю RAM сразу.",
     notes: [
-      "Стартует с меньшего -Xms и постепенно растёт до -Xmx при необходимости.",
-      "Подойдёт, если параллельно открыты браузер, Discord или запись экрана.",
-      "Безопасен практически в любом лаунчере."
+      "Удобен, если параллельно открыты браузер, Discord или запись экрана.",
+      "Работает безопасно на любой версии Java."
     ],
     args: [
       `-Xms${compactXms}`,

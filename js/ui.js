@@ -1,8 +1,8 @@
 // Rendering helpers for the 5-step Material Design 3 wizard.
 
 import { icon } from "./icons.js";
-import { MC_VERSIONS, LOADERS, MOD_CATEGORIES, MOD_STUBS, SYSTEM_RAM_OPTIONS } from "./data.js";
-import { isLoaderSupported, isModCompatible, formatGb } from "./calculator.js";
+import { MC_VERSIONS, LOADERS, MOD_CATEGORIES, MOD_STUBS, SYSTEM_RAM_OPTIONS, JAVA_VERSIONS } from "./data.js";
+import { isLoaderSupported, isModCompatible, isModRequired, formatGb } from "./calculator.js";
 
 export const STEPS = [
   { id: "name", short: "Название", title: "Как назовём сборку?" },
@@ -297,14 +297,17 @@ export function renderModsView(state, calc) {
   const query = state.modSearch.trim().toLowerCase();
   const activeCategories = Array.isArray(state.modCategories) ? state.modCategories : [];
 
+  const requiredMods = MOD_STUBS.filter((m) => isModRequired(m, state.versionId, state.loaderId));
+  const optionalStubs = MOD_STUBS.filter((m) => !isModRequired(m, state.versionId, state.loaderId));
+
   const categoryCounts = {};
   for (const cat of MOD_CATEGORIES) {
-    categoryCounts[cat.id] = MOD_STUBS.filter(
+    categoryCounts[cat.id] = optionalStubs.filter(
       (m) => m.category === cat.id && (!state.onlyCompatible || isModCompatible(m, state.versionId, state.loaderId))
     ).length;
   }
 
-  const allCount = MOD_STUBS.filter((m) => !state.onlyCompatible || isModCompatible(m, state.versionId, state.loaderId)).length;
+  const allCount = optionalStubs.filter((m) => !state.onlyCompatible || isModCompatible(m, state.versionId, state.loaderId)).length;
   const allSelected = activeCategories.length === 0;
 
   const categoryChips = [
@@ -327,7 +330,7 @@ export function renderModsView(state, calc) {
 
   const visibleCategoryIds = activeCategories.length > 0 ? activeCategories : MOD_CATEGORIES.map((c) => c.id);
 
-  const filteredMods = MOD_STUBS.filter((mod) => {
+  const filteredMods = optionalStubs.filter((mod) => {
     if (!visibleCategoryIds.includes(mod.category)) return false;
     if (state.onlyCompatible && !isModCompatible(mod, state.versionId, state.loaderId)) return false;
     if (state.onlySelected && !state.selectedModIds.includes(mod.id)) return false;
@@ -338,6 +341,50 @@ export function renderModsView(state, calc) {
     }
     return true;
   });
+
+  const requiredHtml = requiredMods.length
+    ? `
+      <section class="mod-group" aria-labelledby="mod-group-required">
+        <div class="mod-group__header">
+          <div class="mod-group__title-wrap">
+            <span class="mod-group__icon">${icon("lock")}</span>
+            <div>
+              <h2 class="mod-group__title" id="mod-group-required">Обязательная база</h2>
+              <p class="mod-group__desc">Нужна для запуска модов на ${escapeHtml(calc.loader.name)}. Отключить нельзя.</p>
+            </div>
+          </div>
+          <span class="md-badge md-badge--primary">Всегда включено</span>
+        </div>
+        <div class="mod-grid">
+          ${requiredMods
+            .map((mod) => {
+              const ramInfo = formatFriendlyRamImpact(mod.ramImpactMb);
+              return `
+                <button type="button" class="mod-card mod-card--required" disabled aria-pressed="true">
+                  <div>
+                    <div class="mod-card__top">
+                      <div class="mod-card__head">
+                        <span class="mod-card__icon">${icon(mod.icon || "extension")}</span>
+                        <div style="min-width: 0;">
+                          <h3 class="mod-card__title">${escapeHtml(mod.name)}</h3>
+                          <span class="md-body-small" style="color: var(--md-sys-color-on-primary-container); opacity: 0.85;">${escapeHtml(mod.side)}</span>
+                        </div>
+                      </div>
+                      <span class="md-badge md-badge--primary">${icon("lock", "md-icon--sm")} Обязательно</span>
+                    </div>
+                    <p class="mod-card__desc">${escapeHtml(mod.summary)}</p>
+                  </div>
+                  <div class="mod-card__meta">
+                    <span class="md-badge md-badge--neutral">${escapeHtml(ramInfo.label)}</span>
+                  </div>
+                </button>
+              `;
+            })
+            .join("")}
+        </div>
+      </section>
+    `
+    : "";
 
   const groupsHtml = MOD_CATEGORIES.filter((cat) => visibleCategoryIds.includes(cat.id))
     .map((cat) => {
@@ -471,6 +518,7 @@ export function renderModsView(state, calc) {
         </div>
       </div>
 
+      ${requiredHtml}
       ${modsArea}
     </div>
 
@@ -681,7 +729,25 @@ export function renderMemoryView(state, calc) {
 
 // Step 5: Best Java arguments and final summary
 export function renderJavaResultView(state, calc, jvmProfiles) {
+  const activeJava = state.selectedJavaVersion || calc.version.java;
   const activeProfile = jvmProfiles.find((p) => p.id === state.selectedJvmProfileId) || jvmProfiles[0];
+  const javaTooOld = activeJava < calc.version.java;
+
+  const javaChips = JAVA_VERSIONS.map((ver) => {
+    const selected = activeJava === ver;
+    const isRecommended = ver === calc.version.java;
+    return `
+      <button
+        type="button"
+        class="md-chip md-chip--pill md-state ${selected ? "md-chip--selected" : ""}"
+        data-java-version="${ver}"
+        aria-pressed="${selected}"
+      >
+        ${selected ? icon("check", "md-icon--sm") : ""}
+        <span>Java ${ver}${isRecommended ? " (реком.)" : ""}</span>
+      </button>
+    `;
+  }).join("");
 
   const profileCards = jvmProfiles
     .map((profile) => {
@@ -783,14 +849,34 @@ export function renderJavaResultView(state, calc, jvmProfiles) {
           <span class="result-pill__value">${formatGb(calc.activeRamGb)}</span>
         </div>
         <div class="result-pill">
-          <span class="result-pill__label">Нужная Java</span>
-          <span class="result-pill__value">Java ${calc.version.java}</span>
+          <span class="result-pill__label">Версия Java</span>
+          <span class="result-pill__value">Java ${activeJava}</span>
         </div>
         <div class="result-pill">
           <span class="result-pill__label">Модов выбрано</span>
           <span class="result-pill__value">${calc.compatibleMods.length} шт.</span>
         </div>
       </div>
+    </div>
+
+    <div class="md-card stack-sm">
+      <div class="row-between">
+        <div>
+          <h2 class="md-title-medium" style="margin: 0;">Под какую версию Java подобрать флаги?</h2>
+          <p class="md-body-small" style="margin: 2px 0 0; color: var(--md-sys-color-on-surface-variant);">
+            Флаги меняются под выбранную JVM: например, в Java 24/25 нет <code>-XX:+ZGenerational</code>.
+          </p>
+        </div>
+      </div>
+      <div class="md-chip-group" role="group" aria-label="Версия Java">${javaChips}</div>
+      ${
+        javaTooOld
+          ? `<div class="md-banner md-banner--warning">
+              ${icon("warning")}
+              <span>Для Minecraft ${escapeHtml(calc.version.label)} нужна минимум <strong>Java ${calc.version.java}</strong>. На Java ${activeJava} игра не запустится.</span>
+            </div>`
+          : ""
+      }
     </div>
 
     <details class="md-details">
@@ -801,7 +887,7 @@ export function renderJavaResultView(state, calc, jvmProfiles) {
       <div class="md-details__body">
         <span>1. Откройте настройки вашей сборки в лаунчере (Prism Launcher, Modrinth App, ATLauncher или официальном лаунчере).</span>
         <span>2. Найдите поле <strong>Аргументы Java / JVM Arguments</strong> и вставьте скопированную строку вместо старых <code>-Xmx</code>.</span>
-        <span>3. Убедитесь, что выбрана <strong>Java ${calc.version.java}</strong>. Тогда аргументы заработают без ошибок.</span>
+        <span>3. Убедитесь, что в лаунчере выбрана <strong>Java ${activeJava}</strong>. Тогда аргументы заработают без ошибок.</span>
       </div>
     </details>
 
