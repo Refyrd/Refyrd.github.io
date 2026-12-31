@@ -1,7 +1,7 @@
-/* Rendering helpers for the friendly 5-step Material Design 3 wizard. */
+// Rendering helpers for the 5-step Material Design 3 wizard.
 
 import { icon } from "./icons.js";
-import { MC_VERSIONS, LOADERS, MOD_CATEGORIES, MOD_STUBS, PRESETS, SYSTEM_RAM_OPTIONS } from "./data.js";
+import { MC_VERSIONS, LOADERS, MOD_CATEGORIES, MOD_STUBS, SYSTEM_RAM_OPTIONS } from "./data.js";
 import { isLoaderSupported, isModCompatible, formatGb } from "./calculator.js";
 
 export const STEPS = [
@@ -12,7 +12,7 @@ export const STEPS = [
   { id: "java", short: "Java и итог", title: "Готово!" }
 ];
 
-const QUICK_NAME_IDEAS = ["Моя сборка", "Vanilla+", "FPS Boost", "Выживание с друзьями"];
+const QUICK_NAME_IDEAS = ["Моя сборка", "Vanilla Clean", "FPS Boost", "Сборка с друзьями"];
 
 export function escapeHtml(value) {
   return String(value ?? "")
@@ -23,14 +23,15 @@ export function escapeHtml(value) {
     .replaceAll("'", "&#39;");
 }
 
-function getCategoryName(categoryId) {
-  return MOD_CATEGORIES.find((c) => c.id === categoryId)?.name || categoryId;
+function getCategoryMeta(categoryId) {
+  return MOD_CATEGORIES.find((c) => c.id === categoryId) || { id: categoryId, name: categoryId, icon: "extension", desc: "" };
 }
 
 function formatFriendlyRamImpact(mb) {
   if (mb < 0) return { label: `Экономит ${Math.abs(mb)} МБ`, tone: "primary" };
   if (mb <= 90) return { label: `Лёгкий · ~${mb} МБ`, tone: "neutral" };
-  return { label: `Средний · ~${mb} МБ`, tone: "secondary" };
+  if (mb < 500) return { label: `Средний · ~${mb} МБ`, tone: "secondary" };
+  return { label: `Повышенный · ~${mb} МБ`, tone: "warning" };
 }
 
 function stepFooter({ prev, next, stepNumber, nextLabel = "Далее", nextPrimary = true }) {
@@ -94,8 +95,10 @@ export function renderStepper(activeView, visitedSteps = []) {
   `;
 }
 
-/* STEP 1: Name & Quick Start */
+// Step 1: Name and topic selector buttons (Optimization / Convenience / Visual)
 export function renderNameView(state) {
+  const activeCategories = Array.isArray(state.modCategories) ? state.modCategories : [];
+
   const ideaChips = QUICK_NAME_IDEAS.map(
     (idea) => `
       <button type="button" class="md-chip md-chip--pill md-state ${state.packName === idea ? "md-chip--selected" : ""}" data-quick-name="${escapeHtml(idea)}">
@@ -104,28 +107,33 @@ export function renderNameView(state) {
     `
   ).join("");
 
-  const presetCards = PRESETS.map((preset) => {
-    const active = state.activePresetId === preset.id;
+  const topicButtons = MOD_CATEGORIES.map((cat) => {
+    const selected = activeCategories.includes(cat.id);
     return `
-      <button type="button" class="preset-card md-state ${active ? "preset-card--active" : ""}" data-preset="${preset.id}">
-        <div class="preset-card__title">
-          ${icon(preset.icon, "md-icon--sm")}
-          <span>${escapeHtml(preset.name)}</span>
+      <button
+        type="button"
+        class="topic-card md-state ${selected ? "topic-card--selected" : ""}"
+        data-category="${cat.id}"
+        aria-pressed="${selected}"
+      >
+        <div class="topic-card__top">
+          <span class="topic-card__icon">${icon(cat.icon)}</span>
+          <span class="topic-card__check" aria-hidden="true">${icon("check", "md-icon--sm")}</span>
         </div>
-        <p class="preset-card__desc">${escapeHtml(preset.desc)}</p>
-        <div class="row-wrap" style="margin-top: auto;">
-          <span class="md-badge md-badge--outline">${escapeHtml(preset.version)}</span>
-          <span class="md-badge md-badge--outline">${escapeHtml(preset.loader)}</span>
-          <span class="md-badge md-badge--neutral">${preset.mods.length} модов</span>
-        </div>
+        <span class="topic-card__title">${escapeHtml(cat.name)}</span>
+        <p class="topic-card__desc">${escapeHtml(cat.desc)}</p>
       </button>
     `;
   }).join("");
 
+  const topicHint = activeCategories.length
+    ? `На этапе выбора модов будут показаны разделы: ${activeCategories.map((id) => getCategoryMeta(id).name).join(", ")}.`
+    : "Если ничего не выбирать, на этапе модов покажутся все 3 раздела.";
+
   return `
     <div class="section-header">
       <div>
-        <h2 class="md-headline-medium" id="heading-name">1. Как назовём сборку?</h2>
+        <h1 class="md-headline-medium" id="heading-name" style="margin: 0;">1. Как назовём сборку?</h1>
         <p class="md-body-large">Пройдём 5 простых шагов. В конце вы получите расчёт памяти и подходящие аргументы Java.</p>
       </div>
     </div>
@@ -190,13 +198,18 @@ export function renderNameView(state) {
     </div>
 
     <div class="md-card stack-md">
-      <div>
-        <h3 class="md-title-medium" style="margin: 0;">Или начните с готового шаблона</h3>
-        <p class="md-body-small" style="margin: 2px 0 0; color: var(--md-sys-color-on-surface-variant);">
-          Шаблон сам заполнит версию, ядро и подходящий набор модов-заглушек. Его можно спокойно менять дальше.
-        </p>
+      <div class="row-between">
+        <div>
+          <h2 class="md-title-medium" style="margin: 0;">Какие категории модов нужны?</h2>
+          <p class="md-body-small" style="margin: 2px 0 0; color: var(--md-sys-color-on-surface-variant);">${escapeHtml(topicHint)}</p>
+        </div>
+        ${
+          activeCategories.length
+            ? `<button type="button" class="md-btn md-btn--text md-btn--sm md-state" data-category="all">Сбросить выбор</button>`
+            : ""
+        }
       </div>
-      <div class="preset-grid">${presetCards}</div>
+      <div class="topic-grid" role="group" aria-label="Темы сборки">${topicButtons}</div>
     </div>
 
     <div class="md-banner md-banner--info">
@@ -208,7 +221,7 @@ export function renderNameView(state) {
   `;
 }
 
-/* STEP 2: Minecraft Version & Loader */
+// Step 2: Minecraft version and loader
 export function renderPlatformView(state, calc) {
   const versionCards = MC_VERSIONS.map((ver) => {
     const selected = state.versionId === ver.id;
@@ -249,16 +262,16 @@ export function renderPlatformView(state, calc) {
   return `
     <div class="section-header">
       <div>
-        <h2 class="md-headline-medium" id="heading-platform">2. Версия Minecraft и ядро</h2>
-        <p class="md-body-large">Выберите, на какой версии игры и с каким загрузчиком будет работать сборка.</p>
+        <h1 class="md-headline-medium" id="heading-platform" style="margin: 0;">2. Версия Minecraft и ядро</h1>
+        <p class="md-body-large">Выберите версию игры и загрузчик, на котором будет запускаться сборка.</p>
       </div>
     </div>
 
     <div class="md-card stack-md">
       <div class="row-between">
         <div>
-          <h3 class="md-title-medium" style="margin: 0;">Версия игры</h3>
-          <p class="md-body-small" style="margin: 2px 0 0; color: var(--md-sys-color-on-surface-variant);">Под выбранную версию мы автоматически подберём нужную Java</p>
+          <h2 class="md-title-medium" style="margin: 0;">Версия игры</h2>
+          <p class="md-body-small" style="margin: 2px 0 0; color: var(--md-sys-color-on-surface-variant);">Под выбранную версию автоматически подберётся нужная Java</p>
         </div>
         <span class="md-badge md-badge--primary">Выбрано: ${escapeHtml(calc.version.label)} · Java ${calc.version.java}</span>
       </div>
@@ -267,9 +280,9 @@ export function renderPlatformView(state, calc) {
 
     <div class="md-card stack-md">
       <div>
-        <h3 class="md-title-medium" style="margin: 0;">Ядро (загрузчик модов)</h3>
+        <h2 class="md-title-medium" style="margin: 0;">Ядро (загрузчик модов)</h2>
         <p class="md-body-small" style="margin: 2px 0 0; color: var(--md-sys-color-on-surface-variant);">
-          Если не уверены: берите <strong>Fabric</strong> для высокого FPS и лёгких модов или <strong>NeoForge / Forge</strong> для крупных сборок.
+          Если не уверены: берите <strong>Fabric</strong> для высокого FPS и лёгких модов или <strong>NeoForge / Forge</strong> для совместимости с нужными модами.
         </p>
       </div>
       <div class="loader-grid">${loaderCards}</div>
@@ -279,7 +292,7 @@ export function renderPlatformView(state, calc) {
   `;
 }
 
-/* STEP 3: Mods (Stubs, multi-category select, icons beside names) */
+// Step 3: Mods grouped inside bordered category enclosures
 export function renderModsView(state, calc) {
   const query = state.modSearch.trim().toLowerCase();
   const activeCategories = Array.isArray(state.modCategories) ? state.modCategories : [];
@@ -312,21 +325,26 @@ export function renderModsView(state, calc) {
     })
   ].join("");
 
+  const visibleCategoryIds = activeCategories.length > 0 ? activeCategories : MOD_CATEGORIES.map((c) => c.id);
+
   const filteredMods = MOD_STUBS.filter((mod) => {
-    if (activeCategories.length > 0 && !activeCategories.includes(mod.category)) return false;
+    if (!visibleCategoryIds.includes(mod.category)) return false;
     if (state.onlyCompatible && !isModCompatible(mod, state.versionId, state.loaderId)) return false;
     if (state.onlySelected && !state.selectedModIds.includes(mod.id)) return false;
     if (query) {
-      const haystack = `${mod.name} ${mod.summary} ${getCategoryName(mod.category)}`.toLowerCase();
+      const meta = getCategoryMeta(mod.category);
+      const haystack = `${mod.name} ${mod.summary} ${meta.name}`.toLowerCase();
       if (!haystack.includes(query)) return false;
     }
     return true;
   });
 
-  const incompatibleSelected = calc.incompatibleMods.length;
-
-  const modsGrid = filteredMods.length
-    ? `<div class="mod-grid">${filteredMods
+  const groupsHtml = MOD_CATEGORIES.filter((cat) => visibleCategoryIds.includes(cat.id))
+    .map((cat) => {
+      const items = filteredMods.filter((m) => m.category === cat.id);
+      if (items.length === 0) return "";
+      const selectedInGroup = items.filter((m) => state.selectedModIds.includes(m.id)).length;
+      const cards = items
         .map((mod) => {
           const selected = state.selectedModIds.includes(mod.id);
           const compatible = isModCompatible(mod, state.versionId, state.loaderId);
@@ -344,10 +362,7 @@ export function renderModsView(state, calc) {
                     <span class="mod-card__icon">${icon(mod.icon || "extension")}</span>
                     <div style="min-width: 0;">
                       <h3 class="mod-card__title">${escapeHtml(mod.name)}</h3>
-                      <div class="row-wrap" style="margin-top: 4px; gap: 6px;">
-                        <span class="md-badge md-badge--outline">${escapeHtml(getCategoryName(mod.category))}</span>
-                        <span class="md-badge md-badge--neutral">${escapeHtml(mod.side)}</span>
-                      </div>
+                      <span class="md-body-small" style="color: var(--md-sys-color-on-surface-variant);">${escapeHtml(mod.side)}</span>
                     </div>
                   </div>
                   <span class="mod-card__check" aria-hidden="true">${icon("check", "md-icon--sm")}</span>
@@ -361,21 +376,46 @@ export function renderModsView(state, calc) {
             </button>
           `;
         })
-        .join("")}</div>`
-    : `
-      <div class="md-empty">
-        ${icon("search", "md-icon--lg")}
-        <div class="md-title-medium">Ничего не нашлось</div>
-        <p class="md-body-small" style="margin: 0;">Попробуйте другое слово или сбросьте фильтры.</p>
-        <button type="button" class="md-btn md-btn--tonal md-btn--sm md-state" id="btn-clear-mod-filters" style="margin-top: 8px;">Показать все</button>
-      </div>
-    `;
+        .join("");
+
+      return `
+        <section class="mod-group" aria-labelledby="mod-group-${cat.id}">
+          <div class="mod-group__header">
+            <div class="mod-group__title-wrap">
+              <span class="mod-group__icon">${icon(cat.icon)}</span>
+              <div>
+                <h2 class="mod-group__title" id="mod-group-${cat.id}">${escapeHtml(cat.name)}</h2>
+                <p class="mod-group__desc">${escapeHtml(cat.desc)}</p>
+              </div>
+            </div>
+            <span class="md-badge md-badge--secondary">${selectedInGroup} / ${items.length}</span>
+          </div>
+          <div class="mod-grid">${cards}</div>
+        </section>
+      `;
+    })
+    .filter(Boolean)
+    .join("");
+
+  const modsArea =
+    filteredMods.length > 0
+      ? `<div class="mod-groups">${groupsHtml}</div>`
+      : `
+        <div class="md-empty">
+          ${icon("search", "md-icon--lg")}
+          <div class="md-title-medium">Ничего не нашлось</div>
+          <p class="md-body-small" style="margin: 0;">Попробуйте другое слово или сбросьте фильтры.</p>
+          <button type="button" class="md-btn md-btn--tonal md-btn--sm md-state" id="btn-clear-mod-filters" style="margin-top: 8px;">Показать все</button>
+        </div>
+      `;
+
+  const incompatibleSelected = calc.incompatibleMods.length;
 
   return `
     <div class="section-header">
       <div>
-        <h2 class="md-headline-medium" id="heading-mods">3. Какие моды добавить?</h2>
-        <p class="md-body-large">Только лёгкие клиентские и оптимизационные заглушки, без читов и тяжёлого контента. Можно выбрать сразу несколько категорий.</p>
+        <h1 class="md-headline-medium" id="heading-mods" style="margin: 0;">3. Какие моды добавить?</h1>
+        <p class="md-body-large">Моды разделены по блокам: оптимизация, удобство и визуал. Это заглушки для расчёта памяти.</p>
       </div>
       <span class="md-badge md-badge--secondary">Выбрано: ${calc.compatibleMods.length}</span>
     </div>
@@ -423,31 +463,22 @@ export function renderModsView(state, calc) {
         </button>
       </div>
 
-      <div class="stack-sm">
-        <span class="md-label-small" style="color: var(--md-sys-color-on-surface-variant);">Категории (можно выбрать несколько):</span>
-        <div class="md-chip-group" role="group" aria-label="Категории модов">
-          ${categoryChips}
-        </div>
-      </div>
-
       <div class="row-between">
-        <span class="md-body-small" style="color: var(--md-sys-color-on-surface-variant);">
-          Показано: ${filteredMods.length}
-        </span>
+        <div class="md-chip-group" role="group" aria-label="Категории модов">${categoryChips}</div>
         <div class="row-wrap">
-          <button type="button" class="md-btn md-btn--tonal md-btn--sm md-state" id="btn-select-recommended">Добавить рекомендуемые</button>
+          <button type="button" class="md-btn md-btn--tonal md-btn--sm md-state" id="btn-select-recommended">Добавить базовые</button>
           <button type="button" class="md-btn md-btn--text md-btn--sm md-state" id="btn-clear-mods">Очистить</button>
         </div>
       </div>
 
-      ${modsGrid}
+      ${modsArea}
     </div>
 
     ${stepFooter({ prev: "platform", next: "memory", stepNumber: 3, nextLabel: "Дальше: память ПК" })}
   `;
 }
 
-/* STEP 4: System RAM & Allocation */
+// Step 4: System RAM and allocation recommendation
 export function renderMemoryView(state, calc) {
   const ramIdx = Math.max(0, SYSTEM_RAM_OPTIONS.indexOf(state.totalRamGb));
   const sliderFill = (ramIdx / (SYSTEM_RAM_OPTIONS.length - 1)) * 100;
@@ -486,8 +517,8 @@ export function renderMemoryView(state, calc) {
   return `
     <div class="section-header">
       <div>
-        <h2 class="md-headline-medium" id="heading-memory">4. Сколько оперативной памяти у вашего ПК?</h2>
-        <p class="md-body-large">Мы оставим запас для Windows и программ, а остальное безопасно выделим под Minecraft.</p>
+        <h1 class="md-headline-medium" id="heading-memory" style="margin: 0;">4. Сколько оперативной памяти у вашего ПК?</h1>
+        <p class="md-body-large">Оставим запас для Windows и фоновых программ, а для игры подберём реальный рабочий объём.</p>
       </div>
     </div>
 
@@ -509,9 +540,7 @@ export function renderMemoryView(state, calc) {
           aria-label="Общий объём оперативной памяти ПК"
           style="--slider-fill: ${sliderFill}%;"
         />
-        <div class="row-between">
-          <div class="md-chip-group">${quickRamChips}</div>
-        </div>
+        <div class="md-chip-group">${quickRamChips}</div>
       </div>
 
       <details class="md-details">
@@ -520,7 +549,7 @@ export function renderMemoryView(state, calc) {
           <span class="md-details__chevron">${icon("chevronDown", "md-icon--sm")}</span>
         </summary>
         <div class="md-details__body">
-          <span>На Windows 11 нажмите <strong>Ctrl + Shift + Esc</strong> → вкладка <strong>Производительность</strong> → раздел <strong>Память</strong>. В правом верхнем углу указан общий объём (например, 16,0 ГБ).</span>
+          <span>На Windows 11 нажмите <strong>Ctrl + Shift + Esc</strong>, откройте вкладку <strong>Производительность</strong> и выберите <strong>Память</strong>. В правом верхнем углу указан общий объём (например, 16,0 ГБ или 32,0 ГБ).</span>
         </div>
       </details>
 
@@ -530,7 +559,7 @@ export function renderMemoryView(state, calc) {
           <label class="md-switch-row">
             <span class="md-switch-row__meta">
               <span class="md-title-small">Шейдеры</span>
-              <span class="md-body-small" style="color: var(--md-sys-color-on-surface-variant);">Нужно ещё ~1 ГБ</span>
+              <span class="md-body-small" style="color: var(--md-sys-color-on-surface-variant);">Нужно ещё ~1,5 ГБ</span>
             </span>
             <span class="md-switch">
               <input type="checkbox" id="switch-shaders" ${state.shadersEnabled ? "checked" : ""} />
@@ -541,7 +570,7 @@ export function renderMemoryView(state, calc) {
           <label class="md-switch-row">
             <span class="md-switch-row__meta">
               <span class="md-title-small">Текстуры HD</span>
-              <span class="md-body-small" style="color: var(--md-sys-color-on-surface-variant);">Нужно ещё ~0,75 ГБ</span>
+              <span class="md-body-small" style="color: var(--md-sys-color-on-surface-variant);">Нужно ещё ~1 ГБ</span>
             </span>
             <span class="md-switch">
               <input type="checkbox" id="switch-hd" ${state.hdTexturesEnabled ? "checked" : ""} />
@@ -553,7 +582,7 @@ export function renderMemoryView(state, calc) {
         <label class="md-switch-row">
           <span class="md-switch-row__meta">
             <span class="md-title-small">Открыть мир для друзей / локальный сервер</span>
-            <span class="md-body-small" style="color: var(--md-sys-color-on-surface-variant);">Нужно ещё ~1,25 ГБ для игроков</span>
+            <span class="md-body-small" style="color: var(--md-sys-color-on-surface-variant);">Нужно ещё ~1,5 ГБ для игроков</span>
           </span>
           <span class="md-switch">
             <input type="checkbox" id="switch-server" ${state.localServerEnabled ? "checked" : ""} />
@@ -565,7 +594,7 @@ export function renderMemoryView(state, calc) {
 
     <div class="md-card stack-md">
       <div class="row-between">
-        <h3 class="md-title-medium" style="margin: 0;">Наш совет для вашей сборки</h3>
+        <h2 class="md-title-medium" style="margin: 0;">Наш расчёт для вашей сборки</h2>
         ${
           state.manualRamGb !== null
             ? `<button type="button" class="md-btn md-btn--text md-btn--sm md-state" id="btn-reset-manual-ram">Вернуть авто (${formatGb(calc.recommendedGb)})</button>`
@@ -577,7 +606,7 @@ export function renderMemoryView(state, calc) {
         <div class="stat-tile stat-tile--highlight">
           <span class="stat-tile__label">Выделить Minecraft</span>
           <span class="stat-tile__value">${formatGb(calc.activeRamGb)}</span>
-          <span class="stat-tile__hint">${state.manualRamGb !== null ? "Вы выбрали вручную" : `В настройках: -Xmx${Math.round(calc.activeRamGb * 1024)}M`}</span>
+          <span class="stat-tile__hint">${state.manualRamGb !== null ? "Задано вручную" : `В настройках: -Xmx${Math.round(calc.activeRamGb * 1024)}M`}</span>
         </div>
         <div class="stat-tile">
           <span class="stat-tile__label">Останется системе</span>
@@ -650,7 +679,7 @@ export function renderMemoryView(state, calc) {
   `;
 }
 
-/* STEP 5: Best Java Arguments & Summary */
+// Step 5: Best Java arguments and final summary
 export function renderJavaResultView(state, calc, jvmProfiles) {
   const activeProfile = jvmProfiles.find((p) => p.id === state.selectedJvmProfileId) || jvmProfiles[0];
 
@@ -698,41 +727,37 @@ export function renderJavaResultView(state, calc, jvmProfiles) {
     })
     .join("");
 
-  const groupedMods = {};
-  for (const mod of calc.compatibleMods) {
-    if (!groupedMods[mod.category]) groupedMods[mod.category] = [];
-    groupedMods[mod.category].push(mod);
-  }
-
   const modsHtml = calc.compatibleMods.length
-    ? Object.entries(groupedMods)
-        .map(
-          ([catId, items]) => `
-            <div>
-              <div class="summary-mod-group__title">${escapeHtml(getCategoryName(catId))} (${items.length})</div>
-              <div class="md-chip-group" style="margin-top: 6px;">
-                ${items
-                  .map(
-                    (m) => `
-                      <span class="mod-chip-item">
-                        ${icon(m.icon || "extension", "md-icon--sm")}
-                        <span>${escapeHtml(m.name)}</span>
-                      </span>
-                    `
-                  )
-                  .join("")}
-              </div>
+    ? MOD_CATEGORIES.map((cat) => {
+        const items = calc.compatibleMods.filter((m) => m.category === cat.id);
+        if (!items.length) return "";
+        return `
+          <div>
+            <div class="mod-group-label">${escapeHtml(cat.name)} (${items.length})</div>
+            <div class="md-chip-group" style="margin-top: 6px;">
+              ${items
+                .map(
+                  (m) => `
+                    <span class="mod-chip-item">
+                      ${icon(m.icon || "extension", "md-icon--sm")}
+                      <span>${escapeHtml(m.name)}</span>
+                    </span>
+                  `
+                )
+                .join("")}
             </div>
-          `
-        )
+          </div>
+        `;
+      })
+        .filter(Boolean)
         .join("")
     : `<p class="md-body-small" style="margin: 0; color: var(--md-sys-color-on-surface-variant);">Моды не выбраны. Параметры рассчитаны для чистой версии игры.</p>`;
 
   return `
     <div class="section-header">
       <div>
-        <h2 class="md-headline-medium" id="heading-java">5. Готово! Ваши аргументы Java и итог</h2>
-        <p class="md-body-large">Мы подобрали лучшие варианты аргументов именно под Minecraft ${escapeHtml(calc.version.label)} и ${formatGb(calc.activeRamGb)}.</p>
+        <h1 class="md-headline-medium" id="heading-java" style="margin: 0;">5. Готово! Ваши аргументы Java и итог</h1>
+        <p class="md-body-large">Подобрали лучшие профили под Minecraft ${escapeHtml(calc.version.label)} и ${formatGb(calc.activeRamGb)}.</p>
       </div>
     </div>
 
@@ -740,7 +765,7 @@ export function renderJavaResultView(state, calc, jvmProfiles) {
       <div class="row-between">
         <div>
           <span class="md-label-medium" style="opacity: 0.85;">Сборка готова</span>
-          <h3 class="md-headline-small" style="margin: 2px 0 0;">${escapeHtml(state.packName || "Без названия")}</h3>
+          <h2 class="md-headline-small" style="margin: 2px 0 0;">${escapeHtml(state.packName || "Без названия")}</h2>
         </div>
         <button type="button" class="md-btn md-btn--filled md-state" data-action="copy-active-jvm">
           ${icon("copy", "md-icon--sm")}
@@ -782,7 +807,7 @@ export function renderJavaResultView(state, calc, jvmProfiles) {
 
     <div class="stack-md">
       <div>
-        <h3 class="md-title-large" style="margin: 0;">Выберите подходящий профиль</h3>
+        <h2 class="md-title-large" style="margin: 0;">Выберите подходящий профиль</h2>
         <p class="md-body-small" style="margin: 2px 0 0; color: var(--md-sys-color-on-surface-variant);">
           Если не хотите разбираться, оставьте первый профиль (${escapeHtml(activeProfile.name)}).
         </p>
@@ -792,7 +817,7 @@ export function renderJavaResultView(state, calc, jvmProfiles) {
 
     <div class="md-card stack-md">
       <div class="row-between">
-        <h3 class="md-title-medium" style="margin: 0;">Сохранить или поделиться</h3>
+        <h2 class="md-title-medium" style="margin: 0;">Сохранить или поделиться</h2>
         <div class="row-wrap">
           <button type="button" class="md-btn md-btn--tonal md-btn--sm md-state" data-action="copy-markdown">
             ${icon("terminal", "md-icon--sm")}
@@ -817,62 +842,5 @@ export function renderJavaResultView(state, calc, jvmProfiles) {
     </div>
 
     ${stepFooter({ prev: "memory", next: null, stepNumber: 5 })}
-  `;
-}
-
-export function renderSummarySheet(state, calc, jvmProfiles) {
-  const activeProfile = jvmProfiles.find((p) => p.id === state.selectedJvmProfileId) || jvmProfiles[0];
-
-  return `
-    <div class="row-between">
-      <h2 class="md-title-large" style="margin: 0;">Ваша сборка</h2>
-      <span class="md-badge md-badge--primary">Черновик</span>
-    </div>
-
-    <div class="stack-sm">
-      <button type="button" class="summary-link md-state" data-nav="name">
-        <span class="summary-kv__label">1. Название</span>
-        <span class="summary-kv__value">${escapeHtml(state.packName || "Без названия")}</span>
-      </button>
-      <button type="button" class="summary-link md-state" data-nav="platform">
-        <span class="summary-kv__label">2. Версия и ядро</span>
-        <span class="summary-kv__value">${escapeHtml(calc.version.label)} · ${escapeHtml(calc.loader.name)}</span>
-      </button>
-      <button type="button" class="summary-link md-state" data-nav="mods">
-        <span class="summary-kv__label">3. Моды</span>
-        <span class="summary-kv__value">${calc.compatibleMods.length} шт.</span>
-      </button>
-      <button type="button" class="summary-link md-state" data-nav="memory">
-        <span class="summary-kv__label">4. Память (-Xmx)</span>
-        <span class="summary-kv__value" style="color: var(--md-sys-color-primary);">${formatGb(calc.activeRamGb)} из ${state.totalRamGb} ГБ</span>
-      </button>
-      <button type="button" class="summary-link md-state" data-nav="java">
-        <span class="summary-kv__label">5. Java</span>
-        <span class="summary-kv__value">Java ${calc.version.java} · ${escapeHtml(activeProfile.name)}</span>
-      </button>
-    </div>
-
-    <hr class="md-divider" />
-
-    <div class="stack-sm">
-      <button type="button" class="md-btn md-btn--filled md-btn--block md-state" data-action="copy-active-jvm">
-        ${icon("copy", "md-icon--sm")}
-        <span>Копировать аргументы Java</span>
-      </button>
-      <button type="button" class="md-btn md-btn--tonal md-btn--block md-state" data-action="copy-markdown">
-        ${icon("terminal", "md-icon--sm")}
-        <span>Копировать сводку (MD)</span>
-      </button>
-      <button type="button" class="md-btn md-btn--outlined md-btn--block md-state" data-action="export-json">
-        ${icon("download", "md-icon--sm")}
-        <span>Скачать JSON</span>
-      </button>
-    </div>
-
-    <hr class="md-divider" />
-
-    <p class="md-body-small" style="margin: 0; color: var(--md-sys-color-on-surface-variant);">
-      Нажмите на любой пункт выше, чтобы сразу перейти к нужному этапу и изменить его.
-    </p>
   `;
 }

@@ -62,10 +62,14 @@
     <header class="top-app-bar" id="top-app-bar">
       <div class="top-app-bar__title-group">
         <div class="top-app-bar__logo" aria-hidden="true" id="topbar-logo"></div>
-        <div style="min-width: 0; display: flex; align-items: center; gap: 10px;">
-          <h1 class="top-app-bar__title md-title-large" id="topbar-title">MC Pack Builder</h1>
-          <span class="md-badge md-badge--tertiary top-app-bar__subtitle">Оболочка без API</span>
-        </div>
+        <a
+          class="top-app-bar__brand-link md-title-large"
+          href="https://github.com/Refyrd/Refyrd.github.io"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Открыть репозиторий на GitHub"
+        >Refyrd.github.io</a>
+        <span class="md-badge md-badge--tertiary top-app-bar__subtitle">Оболочка без API</span>
       </div>
 
       <div class="top-app-bar__actions">
@@ -80,7 +84,6 @@
 
     <!-- Main Workspace -->
     <main class="main-content" id="main-content">
-      <!-- Guided 5-step M3 Stepper -->
       <div class="stepper-shell" id="stepper-shell" aria-label="Прогресс по этапам"></div>
 
       <section class="view-section" id="view-name" aria-labelledby="heading-name"></section>
@@ -89,9 +92,6 @@
       <section class="view-section" id="view-memory" aria-labelledby="heading-memory" hidden></section>
       <section class="view-section" id="view-java" aria-labelledby="heading-java" hidden></section>
     </main>
-
-    <!-- Persistent Summary Side Sheet (Desktop) -->
-    <aside class="summary-sheet" id="summary-sheet" aria-label="Сводка сборки"></aside>
   </div>
 
   <!-- Confirmation Dialog (Reset) -->

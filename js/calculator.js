@@ -51,19 +51,27 @@ export function getSelectedModsDetails(selectedIds, versionId, loaderId) {
   return { compatible, incompatible };
 }
 
-function roundToHalfGb(mb) {
+function roundToCleanGb(mb) {
   const gb = mb / 1024;
+  if (gb >= 4) return Math.round(gb);
   return Math.round(gb * 2) / 2;
 }
 
 function getSystemReserveGb(totalGb) {
   if (totalGb <= 4) return 1.5;
   if (totalGb <= 6) return 2;
-  if (totalGb <= 8) return 2.5;
-  if (totalGb <= 12) return 3.5;
+  if (totalGb <= 8) return 3;
+  if (totalGb <= 12) return 4;
   if (totalGb <= 16) return 4;
   if (totalGb <= 32) return 6;
   return 8;
+}
+
+function getComfortFloorGb(totalGb) {
+  if (totalGb >= 32) return 6;
+  if (totalGb >= 12) return 4;
+  if (totalGb >= 8) return 3;
+  return 2;
 }
 
 export function calculateRamRecommendation({
@@ -81,25 +89,30 @@ export function calculateRamRecommendation({
   const { compatible, incompatible } = getSelectedModsDetails(selectedModIds, versionId, loaderId);
 
   const modsWeightMb = compatible.reduce((sum, mod) => sum + mod.ramImpactMb, 0);
-  const clampedModsImpactMb = Math.max(-450, modsWeightMb);
+  // Keep optimization savings realistic so a 16-32 GB PC never gets told to allocate 2-3 GB.
+  const clampedModsImpactMb = Math.max(-200, modsWeightMb);
 
   const addonsMb =
-    (shadersEnabled ? 1024 : 0) +
-    (hdTexturesEnabled ? 768 : 0) +
-    (localServerEnabled ? 1280 : 0);
+    (shadersEnabled ? 1536 : 0) +
+    (hdTexturesEnabled ? 1024 : 0) +
+    (localServerEnabled ? 1536 : 0);
 
-  const rawIdealMb = Math.max(1536, version.baseRamMb + loader.overheadMb + clampedModsImpactMb + addonsMb);
-  const idealGb = Math.max(2, roundToHalfGb(rawIdealMb));
+  // Give 32+ GB systems extra headroom so chunk-cache mods like Bobby scale -Xmx realistically.
+  const headroomMb = totalRamGb >= 32 ? 1024 : 0;
+  const rawIdealMb = Math.max(2048, version.baseRamMb + loader.overheadMb + clampedModsImpactMb + addonsMb + headroomMb);
+  const comfortFloorGb = getComfortFloorGb(totalRamGb);
+  const idealGb = Math.max(comfortFloorGb, roundToCleanGb(rawIdealMb));
 
   const reserveGb = getSystemReserveGb(totalRamGb);
   const safeMaxGb = Math.max(1.5, Math.floor((totalRamGb - reserveGb) * 2) / 2);
 
-  // Standard G1GC soft ceiling prevents long garbage collection pauses
-  const isHeavyPack = compatible.length >= 10 || rawIdealMb >= 6500;
-  const gcCeilingGb = isHeavyPack ? 14 : 10;
+  // Client G1GC soft ceiling prevents long GC pauses on excessive heaps.
+  const hasHighRamMod = compatible.some((m) => m.ramImpactMb >= 500);
+  const isHeavyPack = hasHighRamMod || compatible.length >= 12 || rawIdealMb >= 6500;
+  const gcCeilingGb = isHeavyPack ? 12 : 10;
 
   let recommendedGb = Math.min(idealGb, safeMaxGb, gcCeilingGb);
-  recommendedGb = Math.max(1.5, roundToHalfGb(recommendedGb * 1024));
+  recommendedGb = Math.max(1.5, roundToCleanGb(recommendedGb * 1024));
 
   const activeRamGb = manualRamGb !== null ? manualRamGb : recommendedGb;
   const remainingForOsGb = Math.max(0, +(totalRamGb - activeRamGb).toFixed(1));
@@ -115,7 +128,7 @@ export function calculateRamRecommendation({
   } else if (idealGb > safeMaxGb + 0.5) {
     status = "warning";
     statusTitle = "Нехватка системной RAM";
-    statusMessage = `Под выбранную сборку желательно около ${formatGb(idealGb)}, но на ${totalRamGb} ГБ безопасно выделить до ${formatGb(safeMaxGb)}. Уменьшите число тяжёлых модов или отключите шейдеры.`;
+    statusMessage = `Под выбранную сборку желательно около ${formatGb(idealGb)}, но на ${totalRamGb} ГБ безопасно выделить до ${formatGb(safeMaxGb)}. Уберите прожорливые моды (например, Bobby или шейдеры).`;
   } else if (idealGb > gcCeilingGb && recommendedGb === gcCeilingGb && manualRamGb === null) {
     status = "info";
     statusTitle = "Применён потолок для плавного GC";
@@ -131,6 +144,7 @@ export function calculateRamRecommendation({
   }
 
   return {
+    totalRamGb,
     version,
     loader,
     compatibleMods: compatible,
@@ -288,7 +302,7 @@ export function buildJvmProfiles(calc) {
   }
 
   // 5. Lightweight / Memory-saving profile
-  const compactXms = toJvmMemFlag(Math.max(1, roundToHalfGb(calc.activeRamGb * 512)));
+  const compactXms = toJvmMemFlag(Math.max(1, roundToCleanGb(calc.activeRamGb * 512)));
   profiles.push({
     id: "compact-low-ram",
     name: "Экономный профиль",

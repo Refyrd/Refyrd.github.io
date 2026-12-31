@@ -1,7 +1,7 @@
-/* Application state, 5-step wizard navigation, localStorage persistence, and exports. */
+// Application state, 5-step wizard navigation, localStorage persistence, and exports.
 
 import { icon } from "./icons.js";
-import { PRESETS, SYSTEM_RAM_OPTIONS, MOD_STUBS } from "./data.js";
+import { DEFAULT_MOD_IDS, SYSTEM_RAM_OPTIONS, MOD_STUBS } from "./data.js";
 import {
   isLoaderSupported,
   isModCompatible,
@@ -17,11 +17,10 @@ import {
   renderPlatformView,
   renderModsView,
   renderMemoryView,
-  renderJavaResultView,
-  renderSummarySheet
+  renderJavaResultView
 } from "./ui.js";
 
-const STORAGE_KEY = "mc_pack_builder_v3";
+const STORAGE_KEY = "mc_pack_builder_v4";
 const THEME_KEY = "mc_pack_builder_theme";
 const VALID_VIEWS = new Set(STEPS.map((s) => s.id));
 const VALID_CATEGORIES = new Set(["optimization", "qol", "visual"]);
@@ -41,8 +40,7 @@ function createDefaultState() {
     packDescription: "Лёгкая сборка для оптимизации, удобства и аккуратного визуала.",
     versionId: "1.21.1",
     loaderId: "fabric",
-    activePresetId: "vanilla-plus",
-    selectedModIds: [...PRESETS[1].mods],
+    selectedModIds: [...DEFAULT_MOD_IDS],
     modCategories: [],
     modSearch: "",
     onlyCompatible: true,
@@ -58,7 +56,7 @@ function createDefaultState() {
 
 function loadState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("mc_pack_builder_v1");
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("mc_pack_builder_v3");
     if (!raw) return createDefaultState();
     const parsed = JSON.parse(raw);
     const merged = { ...createDefaultState(), ...parsed };
@@ -67,12 +65,13 @@ function loadState() {
     }
     if (!VALID_VIEWS.has(merged.activeView)) merged.activeView = "name";
     if (!Array.isArray(merged.visitedSteps)) merged.visitedSteps = [merged.activeView];
-    if (!Array.isArray(merged.selectedModIds)) merged.selectedModIds = [];
-    // Drop removed cheat/heavy stub IDs when migrating from older local drafts
     const validModIds = new Set(MOD_STUBS.map((m) => m.id));
-    merged.selectedModIds = merged.selectedModIds.filter((id) => validModIds.has(id));
-    if (!Array.isArray(merged.modCategories)) merged.modCategories = [];
-    merged.modCategories = merged.modCategories.filter((c) => VALID_CATEGORIES.has(c));
+    merged.selectedModIds = Array.isArray(merged.selectedModIds)
+      ? merged.selectedModIds.filter((id) => validModIds.has(id))
+      : [];
+    merged.modCategories = Array.isArray(merged.modCategories)
+      ? merged.modCategories.filter((c) => VALID_CATEGORIES.has(c))
+      : [];
     if (!SYSTEM_RAM_OPTIONS.includes(merged.totalRamGb)) merged.totalRamGb = 16;
     if (!isLoaderSupported(merged.versionId, merged.loaderId)) {
       merged.loaderId = getVersionInfo(merged.versionId).loaders[0];
@@ -123,6 +122,12 @@ function applyTheme(theme) {
 let state = loadState();
 let currentTheme = loadInitialTheme();
 let snackbarTimer = null;
+let dialogTriggerEl = null;
+
+function toggleTheme() {
+  currentTheme = currentTheme === "dark" ? "light" : "dark";
+  applyTheme(currentTheme);
+}
 
 function showSnackbar(message) {
   const el = document.getElementById("snackbar");
@@ -205,7 +210,7 @@ function exportDraftJson(calc, jvmProfiles) {
   const profile = jvmProfiles.find((p) => p.id === state.selectedJvmProfileId) || jvmProfiles[0];
   const payload = {
     format: "mc-pack-builder-draft",
-    schemaVersion: 1,
+    schemaVersion: 2,
     isStubCatalog: true,
     generatedAt: new Date().toISOString(),
     pack: {
@@ -282,16 +287,11 @@ function updateNavIndicators() {
   });
 }
 
-function render(preserveFocusId = null) {
+function render(preserveFocus = null) {
   const { calc, jvmProfiles } = getComputed();
 
   if (!state.visitedSteps.includes(state.activeView)) {
     state.visitedSteps = [...state.visitedSteps, state.activeView];
-  }
-
-  const topbarTitle = document.getElementById("topbar-title");
-  if (topbarTitle) {
-    topbarTitle.textContent = state.packName.trim() || "MC Pack Builder";
   }
 
   const stepper = document.getElementById("stepper-shell");
@@ -323,21 +323,17 @@ function render(preserveFocusId = null) {
     views.java.innerHTML = renderJavaResultView(state, calc, jvmProfiles);
   }
 
-  const sheet = document.getElementById("summary-sheet");
-  if (sheet) {
-    sheet.innerHTML = renderSummarySheet(state, calc, jvmProfiles);
-  }
-
   updateNavIndicators();
   saveState();
 
-  if (preserveFocusId) {
-    const focusEl = document.getElementById(preserveFocusId);
+  if (preserveFocus && preserveFocus.id) {
+    const focusEl = document.getElementById(preserveFocus.id);
     if (focusEl && typeof focusEl.focus === "function") {
       focusEl.focus();
       if (typeof focusEl.setSelectionRange === "function" && focusEl.type !== "range") {
-        const len = focusEl.value.length;
-        focusEl.setSelectionRange(len, len);
+        const start = typeof preserveFocus.start === "number" ? preserveFocus.start : focusEl.value.length;
+        const end = typeof preserveFocus.end === "number" ? preserveFocus.end : start;
+        focusEl.setSelectionRange(start, end);
       }
     }
   }
@@ -350,10 +346,23 @@ function setActiveView(viewId) {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-function toggleDialog(open) {
+function openResetDialog(triggerEl) {
   const backdrop = document.getElementById("reset-dialog");
   if (!backdrop) return;
-  backdrop.classList.toggle("md-dialog-backdrop--open", open);
+  dialogTriggerEl = triggerEl || document.activeElement;
+  backdrop.classList.add("md-dialog-backdrop--open");
+  const cancelBtn = document.getElementById("reset-cancel-btn");
+  if (cancelBtn) cancelBtn.focus();
+}
+
+function closeResetDialog() {
+  const backdrop = document.getElementById("reset-dialog");
+  if (!backdrop || !backdrop.classList.contains("md-dialog-backdrop--open")) return;
+  backdrop.classList.remove("md-dialog-backdrop--open");
+  if (dialogTriggerEl && typeof dialogTriggerEl.focus === "function") {
+    dialogTriggerEl.focus();
+  }
+  dialogTriggerEl = null;
 }
 
 function handleAction(action) {
@@ -379,7 +388,6 @@ function bindEvents() {
     const quickNameBtn = event.target.closest("[data-quick-name]");
     if (quickNameBtn) {
       state.packName = quickNameBtn.getAttribute("data-quick-name");
-      state.activePresetId = null;
       render();
       return;
     }
@@ -388,7 +396,6 @@ function bindEvents() {
     if (versionBtn) {
       const nextVersion = versionBtn.getAttribute("data-version");
       state.versionId = nextVersion;
-      state.activePresetId = null;
       if (!isLoaderSupported(nextVersion, state.loaderId)) {
         state.loaderId = getVersionInfo(nextVersion).loaders[0];
       }
@@ -399,28 +406,7 @@ function bindEvents() {
     const loaderBtn = event.target.closest("[data-loader]");
     if (loaderBtn && !loaderBtn.disabled) {
       state.loaderId = loaderBtn.getAttribute("data-loader");
-      state.activePresetId = null;
       render();
-      return;
-    }
-
-    const presetBtn = event.target.closest("[data-preset]");
-    if (presetBtn) {
-      const preset = PRESETS.find((p) => p.id === presetBtn.getAttribute("data-preset"));
-      if (preset) {
-        state.activePresetId = preset.id;
-        state.packName = preset.suggestedName;
-        state.versionId = preset.version;
-        state.loaderId = preset.loader;
-        state.selectedModIds = [...preset.mods];
-        state.shadersEnabled = preset.shadersEnabled;
-        state.hdTexturesEnabled = preset.hdTexturesEnabled;
-        state.localServerEnabled = preset.localServerEnabled;
-        state.manualRamGb = null;
-        state.visitedSteps = ["name", "platform", "mods", "memory"];
-        render();
-        showSnackbar(`Выбран шаблон «${preset.name}». Можно перейти к памяти или сразу к Java`);
-      }
       return;
     }
 
@@ -445,7 +431,6 @@ function bindEvents() {
     const modCard = event.target.closest("[data-toggle-mod]");
     if (modCard) {
       const modId = modCard.getAttribute("data-toggle-mod");
-      state.activePresetId = null;
       if (state.selectedModIds.includes(modId)) {
         state.selectedModIds = state.selectedModIds.filter((id) => id !== modId);
       } else {
@@ -505,7 +490,7 @@ function bindEvents() {
 
     if (event.target.closest("#btn-clear-search")) {
       state.modSearch = "";
-      render("input-mod-search");
+      render({ id: "input-mod-search", start: 0, end: 0 });
       return;
     }
 
@@ -519,33 +504,20 @@ function bindEvents() {
 
     if (event.target.closest("#btn-clear-mods")) {
       state.selectedModIds = [];
-      state.activePresetId = null;
       render();
       showSnackbar("Список выбранных модов очищен");
       return;
     }
 
     if (event.target.closest("#btn-select-recommended")) {
-      const targetIds = new Set([
-        "stub-fabric-api",
-        "stub-sodium",
-        "stub-lithium",
-        "stub-ferritecore",
-        "stub-modernfix",
-        "stub-entityculling",
-        "stub-immediatelyfast",
-        "stub-modmenu",
-        "stub-controlling",
-        "stub-borderless",
-        "stub-foamfix"
-      ]);
       const compatibleAdditions = MOD_STUBS.filter(
-        (m) => targetIds.has(m.id) && isModCompatible(m, state.versionId, state.loaderId)
+        (m) => DEFAULT_MOD_IDS.includes(m.id) && isModCompatible(m, state.versionId, state.loaderId)
       ).map((m) => m.id);
+      const foamfix = MOD_STUBS.find((m) => m.id === "stub-foamfix" && isModCompatible(m, state.versionId, state.loaderId));
+      if (foamfix) compatibleAdditions.push(foamfix.id);
       state.selectedModIds = [...new Set([...state.selectedModIds, ...compatibleAdditions])];
-      state.activePresetId = null;
       render();
-      showSnackbar("Добавлены рекомендуемые моды для оптимизации и удобства");
+      showSnackbar("Добавлены базовые моды оптимизации и удобства");
       return;
     }
 
@@ -570,13 +542,8 @@ function bindEvents() {
 
     if (target.id === "input-pack-name") {
       state.packName = target.value;
-      state.activePresetId = null;
       const counter = document.getElementById("pack-name-counter");
       if (counter) counter.textContent = `${state.packName.length}/60`;
-      const topbarTitle = document.getElementById("topbar-title");
-      if (topbarTitle) topbarTitle.textContent = state.packName.trim() || "MC Pack Builder";
-      const { calc, jvmProfiles } = getComputed();
-      document.getElementById("summary-sheet").innerHTML = renderSummarySheet(state, calc, jvmProfiles);
       saveState();
       return;
     }
@@ -594,8 +561,10 @@ function bindEvents() {
     }
 
     if (target.id === "input-mod-search") {
+      const start = target.selectionStart;
+      const end = target.selectionEnd;
       state.modSearch = target.value;
-      render("input-mod-search");
+      render({ id: "input-mod-search", start, end });
       return;
     }
 
@@ -605,13 +574,13 @@ function bindEvents() {
       if (state.manualRamGb !== null && state.manualRamGb > state.totalRamGb - 1) {
         state.manualRamGb = Math.max(1.5, state.totalRamGb - 1);
       }
-      render("slider-total-ram");
+      render({ id: "slider-total-ram" });
       return;
     }
 
     if (target.id === "slider-manual-ram") {
       state.manualRamGb = Number(target.value);
-      render("slider-manual-ram");
+      render({ id: "slider-manual-ram" });
     }
   });
 
@@ -630,29 +599,23 @@ function bindEvents() {
   });
 
   document.getElementById("topbar-copy-jvm").addEventListener("click", () => handleAction("copy-active-jvm"));
-  document.getElementById("topbar-theme-btn").addEventListener("click", () => {
-    currentTheme = currentTheme === "dark" ? "light" : "dark";
-    applyTheme(currentTheme);
-  });
-  document.getElementById("rail-theme-btn").addEventListener("click", () => {
-    currentTheme = currentTheme === "dark" ? "light" : "dark";
-    applyTheme(currentTheme);
-  });
-  document.getElementById("topbar-reset-btn").addEventListener("click", () => toggleDialog(true));
+  document.getElementById("topbar-theme-btn").addEventListener("click", toggleTheme);
+  document.getElementById("rail-theme-btn").addEventListener("click", toggleTheme);
+  document.getElementById("topbar-reset-btn").addEventListener("click", (e) => openResetDialog(e.currentTarget));
 
-  document.getElementById("reset-cancel-btn").addEventListener("click", () => toggleDialog(false));
+  document.getElementById("reset-cancel-btn").addEventListener("click", closeResetDialog);
   document.getElementById("reset-confirm-btn").addEventListener("click", () => {
     state = createDefaultState();
-    toggleDialog(false);
+    closeResetDialog();
     render();
     showSnackbar("Сборка сброшена к настройкам по умолчанию");
   });
   document.getElementById("reset-dialog").addEventListener("click", (event) => {
-    if (event.target.id === "reset-dialog") toggleDialog(false);
+    if (event.target.id === "reset-dialog") closeResetDialog();
   });
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") toggleDialog(false);
+    if (event.key === "Escape") closeResetDialog();
   });
 
   window.addEventListener(
